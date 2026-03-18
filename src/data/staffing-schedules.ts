@@ -91,7 +91,7 @@ export function getDemoNursingScheduleWeek(args: {
   if (filtered.length > 0) return filtered
 
   // Fallback: a simple, low-risk nursing week.
-  return [
+  const fallback: DemoNursingStaffWeek[] = [
     {
       communityId: args.communityId,
       staffId: "staff-demo-rn",
@@ -101,6 +101,7 @@ export function getDemoNursingScheduleWeek(args: {
       weekStartDate: args.weekStartDate,
       shifts: makeShifts(args.weekStartDate, [8, 8, 8, 8, 0, 0, 0]),
     },
-  ].filter((s) => isNursingRole(s.role))
-}
+  ]
 
+  return fallback.filter((s) => isNursingRole(s.role))
+}

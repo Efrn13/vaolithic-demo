@@ -69,7 +69,7 @@ function StatChip({
     const n = typeof count === "number" ? count : 0
     const base = 42 + Math.min(18, n * 3)
     return Array.from({ length: 14 }, (_, i) => Math.round(base + Math.sin(i * 0.9) * 6 + (n % 4)))
-  }, [count, label])
+  }, [count])
 
   const countColor =
     tone === "red" && count > 0

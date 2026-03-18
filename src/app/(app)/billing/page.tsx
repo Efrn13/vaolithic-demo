@@ -44,7 +44,7 @@ function StatChip({
     const seed = typeof count === "number" ? count : Number(String(count).replace(/[^0-9]/g, "")) || 0
     const base = 52 + Math.min(22, (seed % 30))
     return Array.from({ length: 14 }, (_, i) => Math.round(base + Math.sin(i * 0.7) * 7 + (seed % 5)))
-  }, [count, label])
+  }, [count])
 
   const countColor =
     tone === "red" && count !== 0
