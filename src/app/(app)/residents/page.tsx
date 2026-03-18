@@ -293,9 +293,9 @@ export default function ResidentsPage() {
       {/* Clinical Summary Stat Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          title="Clinical Roster"
+          title="Resident Roster"
           value={stats.total}
-          subtitle={`${stats.active} active · of 46 total census`}
+          subtitle={`${stats.active} active residents`}
           icon={<Users className="size-5" />}
         />
         <StatCard
@@ -525,7 +525,7 @@ export default function ResidentsPage() {
         {filteredAndSorted.length > 0 && (
           <div className="flex items-center justify-between border-t border-border/50 px-6 py-3">
             <p className="text-xs text-muted-foreground">
-              Showing {filteredAndSorted.length} of {residents.length} on clinical roster
+              Showing {filteredAndSorted.length} of {residents.length} on roster
             </p>
             <div className="flex items-center gap-4 text-xs text-muted-foreground">
               <span className="flex items-center gap-1.5">

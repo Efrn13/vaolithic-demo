@@ -1,3 +1,5 @@
+import { buildOxnardDashboardData } from "./oxnard-facility"
+
 export interface DashboardData {
   occupancy: { occupied: number; total: number }
   revenue: { current: number; trend: number; label: string }
@@ -1383,7 +1385,12 @@ function createFallbackEDData(): Pick<DashboardData, "operatingBrief" | "moveInR
   }
 }
 
+dashboardData["oxnard-vista"] = buildOxnardDashboardData()
+
 export function getDashboardData(communityId: string): DashboardData {
+  if (communityId === "oxnard-vista") {
+    return buildOxnardDashboardData()
+  }
   const base = dashboardData[communityId] ?? dashboardData["oxnard-vista"]
   // If the community has ED-specific fields, return as-is; otherwise merge fallback
   if ("operatingBrief" in base) return base
