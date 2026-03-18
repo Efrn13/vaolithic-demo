@@ -9,6 +9,28 @@ import {
 import { GlassCard } from "@/components/shared/glass-card"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
+import { Sparkline } from "@/components/charts/sparkline"
+import { chartColors } from "@/lib/constants"
+
+function hashString(input: string) {
+  let h = 0
+  for (let i = 0; i < input.length; i++) {
+    h = (h << 5) - h + input.charCodeAt(i)
+    h |= 0
+  }
+  return h
+}
+
+function trendSeries(seedKey: string, length = 16) {
+  const seed = hashString(seedKey)
+  const base = 55 + (Math.abs(seed) % 18)
+  const series = Array.from({ length }, (_, idx) => {
+    const wobble = Math.sin((idx + 1) * 0.9 + seed / 100) * 6
+    const drift = (idx - length / 2) * ((seed % 5) / 10)
+    return Math.round(base + wobble + drift)
+  })
+  return series
+}
 
 function toneClasses(tone: DashboardDebtWidget["tone"]) {
   switch (tone) {
@@ -78,11 +100,15 @@ export function OverviewHome({
                 </p>
               </div>
             </div>
-            <p className="mt-3 max-w-3xl text-sm leading-6 text-[var(--muted-foreground)]">
-              The overview mode is built to feel like an operator’s morning
-              control surface: staffing stress, care debt, move-in friction,
-              compliance exposure, and revenue protection in one place.
-            </p>
+            <details className="mt-3 max-w-3xl rounded-xl border border-[var(--border)] bg-[var(--secondary)]/40 px-3 py-2.5">
+              <summary className="cursor-pointer list-none text-xs font-semibold text-[var(--foreground)]">
+                Why this view exists
+              </summary>
+              <p className="mt-2 text-sm leading-6 text-[var(--muted-foreground)]">
+                A cross-functional operator surface: staffing stress, care debt, move-in friction,
+                compliance exposure, and revenue protection — summarized into signals with clear next actions.
+              </p>
+            </details>
           </div>
 
           <Badge variant="secondary" className="h-6 w-fit rounded-full px-2.5 text-[0.65rem]">
@@ -93,6 +119,12 @@ export function OverviewHome({
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-4">
           {prioritySignals.map((signal) => {
             const tone = toneClasses(signal.tone)
+            const sparkColor =
+              signal.tone === "red"
+                ? "#E5484D"
+                : signal.tone === "amber"
+                  ? "#F5A524"
+                  : chartColors.primary
             return (
               <Link
                 key={signal.id}
@@ -108,9 +140,17 @@ export function OverviewHome({
                   </p>
                   <AlertTriangle className={cn("size-3.5", tone.value)} />
                 </div>
-                <p className={cn("mt-2 text-xl font-semibold tracking-tight", tone.value)}>
-                  {signal.value}
-                </p>
+                <div className="mt-2 flex items-end justify-between gap-3">
+                  <p className={cn("text-xl font-semibold tracking-tight", tone.value)}>
+                    {signal.value}
+                  </p>
+                  <div className="w-24 opacity-90">
+                    <Sparkline
+                      data={trendSeries(`${signal.id}:${dateRangeLabel}:${departmentLabel}`)}
+                      color={sparkColor}
+                    />
+                  </div>
+                </div>
                 <p className="mt-1 text-xs leading-5 text-[var(--muted-foreground)]">
                   {signal.detail}
                 </p>
@@ -123,6 +163,16 @@ export function OverviewHome({
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 2xl:grid-cols-3">
         {panels.map((panel) => {
           const tone = toneClasses(panel.tone)
+          const sparkColor =
+            panel.tone === "red"
+              ? "#E5484D"
+              : panel.tone === "amber"
+                ? "#F5A524"
+                : panel.tone === "blue"
+                  ? "#3B82F6"
+                  : panel.tone === "green"
+                    ? chartColors.primary
+                    : chartColors.secondary
           return (
             <GlassCard key={panel.id} className="!p-4 flex flex-col gap-4">
               <div className="flex items-start justify-between gap-3">
@@ -133,9 +183,17 @@ export function OverviewHome({
                   <p className={cn("mt-2 text-2xl font-semibold tracking-tight", tone.value)}>
                     {panel.metric}
                   </p>
-                  <p className="mt-1 text-sm leading-6 text-[var(--muted-foreground)]">
-                    {panel.detail}
-                  </p>
+                  <div className="mt-2 flex items-center justify-between gap-3">
+                    <p className="text-sm leading-6 text-[var(--muted-foreground)]">
+                      {panel.detail}
+                    </p>
+                    <div className="w-28 shrink-0 opacity-90">
+                      <Sparkline
+                        data={trendSeries(`${panel.id}:${dateRangeLabel}:${departmentLabel}`)}
+                        color={sparkColor}
+                      />
+                    </div>
+                  </div>
                 </div>
                 <Badge className={cn("border-0 rounded-full px-2.5", tone.badge)}>
                   Live

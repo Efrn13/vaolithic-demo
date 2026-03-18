@@ -31,6 +31,8 @@ import { GlassCard } from "@/components/shared/glass-card"
 import { DemoStorylinesSection } from "@/components/shared/demo-storylines-section"
 import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
+import { Sparkline } from "@/components/charts/sparkline"
+import { chartColors } from "@/lib/constants"
 
 const roleOptions: { value: WorkItemRoleView; label: string }[] = [
   { value: "all", label: "All" },
@@ -60,6 +62,15 @@ function StatChip({
   label: string
   tone: "red" | "amber" | "blue" | "muted"
 }) {
+  const sparkColor =
+    tone === "red" ? "#E5484D" : tone === "amber" ? "#F5A524" : chartColors.primary
+  const spark = useMemo(() => {
+    // small deterministic series based on label + count
+    const n = typeof count === "number" ? count : 0
+    const base = 42 + Math.min(18, n * 3)
+    return Array.from({ length: 14 }, (_, i) => Math.round(base + Math.sin(i * 0.9) * 6 + (n % 4)))
+  }, [count, label])
+
   const countColor =
     tone === "red" && count > 0
       ? "text-red-600 dark:text-red-400"
@@ -70,10 +81,13 @@ function StatChip({
           : "text-[var(--muted-foreground)]"
 
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)]/60 px-2.5 py-1 text-[0.7rem] leading-none">
+    <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)]/60 px-2.5 py-1 text-[0.7rem] leading-none">
       <Icon className="size-3 text-[var(--muted-foreground)]" />
       <span className={cn("font-semibold tabular-nums", countColor)}>{count}</span>
       <span className="text-[var(--muted-foreground)]">{label}</span>
+      <span className="ml-1 w-14 opacity-85">
+        <Sparkline data={spark} color={sparkColor} />
+      </span>
     </span>
   )
 }

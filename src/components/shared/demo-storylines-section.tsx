@@ -130,7 +130,7 @@ export function DemoStorylinesSection({
                 {visibleSteps.map((step, index) => (
                   <Link
                     key={step.id}
-                    href={step.href}
+                    href={`${step.href}?storyline=${encodeURIComponent(storyline.id)}&step=${encodeURIComponent(step.id)}`}
                     className="group flex items-start justify-between gap-3 rounded-xl border border-[var(--border)]/60 bg-[var(--background)]/45 px-3 py-2.5 transition-colors hover:border-[var(--primary)]/30 hover:bg-[var(--card)]"
                   >
                     <div className="flex items-start gap-3">
@@ -158,7 +158,7 @@ export function DemoStorylinesSection({
                   ))}
                 </div>
                 <Link
-                  href={storyline.href}
+                  href={`${storyline.href}?storyline=${encodeURIComponent(storyline.id)}`}
                   className={cn(
                     buttonVariants({ variant: "ghost", size: "sm" }),
                     "gap-1 rounded-xl text-[var(--primary)]",

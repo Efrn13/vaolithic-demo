@@ -1,3 +1,6 @@
+import { getDemoNursingScheduleWeek } from "@/data/staffing-schedules"
+import { calculateCAWeeklyBreakdown } from "@/lib/pay-rules/ca-nursing"
+
 export interface CoverageGap {
   id: string
   area: string
@@ -27,6 +30,11 @@ export interface LaborPressureItem {
   hoursWorked: number
   hoursLimit: number
   riskLevel: "at-limit" | "approaching" | "normal"
+  regularHours?: number
+  otHours?: number
+  dtHours?: number
+  seventhDayTriggered?: boolean
+  premiumCost?: number
 }
 
 export interface LaborPressure {
@@ -87,11 +95,61 @@ export interface StaffingData {
 // ---------------------------------------------------------------------------
 // Oxnard Vista — story-consistent staffing data
 // ---------------------------------------------------------------------------
+const OXNARD_WEEK_START = "2025-03-10"
+
+function computeOxnardNursingLaborPressure() {
+  const schedule = getDemoNursingScheduleWeek({
+    communityId: "oxnard-vista",
+    weekStartDate: OXNARD_WEEK_START,
+  })
+
+  const breakdowns = schedule.map((s) => calculateCAWeeklyBreakdown(s))
+  const total = breakdowns.length
+
+  const premiumCount = breakdowns.filter(
+    (b) => b.otHours > 0 || b.dtHours > 0 || b.seventhDayTriggered
+  ).length
+
+  const overtimeRiskPct = total === 0 ? 0 : Math.round((premiumCount / total) * 100)
+
+  const atRiskStaff: LaborPressureItem[] = breakdowns
+    .map((b, idx) => {
+      const hoursWorked = b.regularHours + b.otHours + b.dtHours
+      const riskLevel: LaborPressureItem["riskLevel"] =
+        b.dtHours > 0 || b.seventhDayTriggered
+          ? "at-limit"
+          : b.otHours > 0 || hoursWorked >= 36
+            ? "approaching"
+            : "normal"
+
+      return {
+        id: `lp-nursing-${idx + 1}`,
+        staffName: b.staffName,
+        role: b.role,
+        hoursWorked,
+        hoursLimit: 40,
+        riskLevel,
+        regularHours: b.regularHours,
+        otHours: b.otHours,
+        dtHours: b.dtHours,
+        seventhDayTriggered: b.seventhDayTriggered,
+        premiumCost: b.premiumCost,
+      }
+    })
+    .sort((a, b) => (b.dtHours ?? 0) - (a.dtHours ?? 0) || (b.otHours ?? 0) - (a.otHours ?? 0))
+
+  const premiumTotal = breakdowns.reduce((sum, b) => sum + b.premiumCost, 0)
+  const topPressureArea =
+    premiumTotal > 0 ? `Nursing premium pay +$${Math.round(premiumTotal)}/wk` : "Nursing coverage"
+
+  return { overtimeRiskPct, atRiskStaff, topPressureArea }
+}
+
 const oxnardVistaStaffingData: StaffingData = {
   summary: {
     openShifts: 3,
     callOuts: 2,
-    overtimeRiskPct: 8,
+    overtimeRiskPct: computeOxnardNursingLaborPressure().overtimeRiskPct,
     agencyShifts: 2,
     atRiskAreas: 2,
   },
@@ -169,37 +227,12 @@ const oxnardVistaStaffingData: StaffingData = {
   ],
 
   laborPressure: {
-    overtimeRiskPct: 8,
+    overtimeRiskPct: computeOxnardNursingLaborPressure().overtimeRiskPct,
     agencyShifts: 2,
     uncoveredShifts: 3,
     laborTrendVsPlan: 8,
-    topPressureArea: "MC evening CNAs",
-    atRiskStaff: [
-      {
-        id: "lp-1",
-        staffName: "Mark Davis",
-        role: "Maintenance Director",
-        hoursWorked: 38,
-        hoursLimit: 40,
-        riskLevel: "approaching",
-      },
-      {
-        id: "lp-2",
-        staffName: "Michael Torres",
-        role: "LPN",
-        hoursWorked: 36,
-        hoursLimit: 40,
-        riskLevel: "approaching",
-      },
-      {
-        id: "lp-3",
-        staffName: "Lisa Park",
-        role: "RN",
-        hoursWorked: 34,
-        hoursLimit: 40,
-        riskLevel: "normal",
-      },
-    ],
+    topPressureArea: computeOxnardNursingLaborPressure().topPressureArea,
+    atRiskStaff: computeOxnardNursingLaborPressure().atRiskStaff,
   },
 
   acuityConcerns: [

@@ -198,11 +198,14 @@ export default function DashboardPage() {
                   </p>
                 </div>
               </div>
-              <p className="max-w-3xl text-sm leading-6 text-[var(--muted-foreground)]">
-                Keep the dashboard operator-ready by moving between executive,
-                operational, clinical, and financial lenses while preserving
-                the same shared data and storylines underneath.
-              </p>
+              <details className="max-w-3xl rounded-xl border border-[var(--border)] bg-[var(--secondary)]/40 px-3 py-2.5">
+                <summary className="cursor-pointer list-none text-xs font-semibold text-[var(--foreground)]">
+                  What’s happening right now
+                </summary>
+                <p className="mt-2 text-sm leading-6 text-[var(--muted-foreground)]">
+                  Switch lenses to see the same underlying signals framed for executive, operations, clinical, and financial decisions.
+                </p>
+              </details>
             </div>
 
             <div className="flex flex-wrap gap-2">

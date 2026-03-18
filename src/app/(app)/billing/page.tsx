@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { useMemo } from "react"
 import {
   AlertTriangle, Sparkles, DollarSign, TrendingUp, Clock,
   FileText, ArrowRightLeft, Users, ArrowRight,
@@ -13,6 +14,8 @@ import { PageHeader } from "@/components/shared/page-header"
 import { GlassCard } from "@/components/shared/glass-card"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
+import { Sparkline } from "@/components/charts/sparkline"
+import { chartColors } from "@/lib/constants"
 
 /* --- Severity dot ------------------------------------------------------- */
 function SeverityDot({ level }: { level: BillingSeverity }) {
@@ -35,6 +38,14 @@ function StatChip({
   label: string
   tone: "red" | "amber" | "muted"
 }) {
+  const sparkColor =
+    tone === "red" ? "#E5484D" : tone === "amber" ? "#F5A524" : chartColors.primary
+  const spark = useMemo(() => {
+    const seed = typeof count === "number" ? count : Number(String(count).replace(/[^0-9]/g, "")) || 0
+    const base = 52 + Math.min(22, (seed % 30))
+    return Array.from({ length: 14 }, (_, i) => Math.round(base + Math.sin(i * 0.7) * 7 + (seed % 5)))
+  }, [count, label])
+
   const countColor =
     tone === "red" && count !== 0
       ? "text-red-600 dark:text-red-400"
@@ -43,10 +54,13 @@ function StatChip({
         : "text-[var(--muted-foreground)]"
 
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)]/60 px-2.5 py-1 text-[0.7rem] leading-none">
+    <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)]/60 px-2.5 py-1 text-[0.7rem] leading-none">
       <Icon className="size-3 text-[var(--muted-foreground)]" />
       <span className={cn("font-semibold tabular-nums", countColor)}>{count}</span>
       <span className="text-[var(--muted-foreground)]">{label}</span>
+      <span className="ml-1 w-14 opacity-85">
+        <Sparkline data={spark} color={sparkColor} />
+      </span>
     </span>
   )
 }
@@ -166,10 +180,16 @@ export default function BillingPage() {
               </span>
             </div>
             <p className="mt-1 text-sm leading-6 text-[var(--muted-foreground)] max-w-3xl">
-              Assessment changes now show up as concrete billing and staffing deltas,
-              so finance can see which dollars are waiting on chart completion versus
-              which ones are simply waiting to be posted.
+              Translate care-level changes into billing-ready actions.
             </p>
+            <details className="mt-2 max-w-3xl rounded-xl border border-[var(--border)] bg-[var(--secondary)]/40 px-3 py-2.5">
+              <summary className="cursor-pointer list-none text-xs font-semibold text-[var(--foreground)]">
+                Show details
+              </summary>
+              <p className="mt-2 text-sm leading-6 text-[var(--muted-foreground)]">
+                Clinical assessments roll into staffing + billing deltas so finance can see what’s waiting on chart completion versus posting.
+              </p>
+            </details>
           </div>
           <Badge variant="secondary" className="w-fit text-xs">
             {careLevelWatch.summary.pendingBillingUpdates} pending billing touches

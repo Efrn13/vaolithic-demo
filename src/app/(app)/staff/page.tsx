@@ -372,8 +372,25 @@ export default function StaffDashboardPage() {
           <div className="space-y-2">
             {data.laborPressure.atRiskStaff.map((staff) => (
               <div key={staff.id} className="flex items-center gap-2 text-xs">
-                <span className="font-medium text-[var(--foreground)]">{staff.staffName}</span>
-                <span className="text-[var(--muted-foreground)]">{staff.role}</span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium text-[var(--foreground)]">{staff.staffName}</span>
+                    <span className="text-[var(--muted-foreground)]">{staff.role}</span>
+                    {staff.seventhDayTriggered && (
+                      <Badge variant="secondary" className="h-4 rounded-full px-1.5 text-[0.6rem] bg-purple-500/10 text-purple-600">
+                        7th day
+                      </Badge>
+                    )}
+                  </div>
+                  {(staff.otHours != null || staff.dtHours != null) && (
+                    <div className="mt-0.5 text-[0.65rem] text-[var(--muted-foreground)] tabular-nums">
+                      R {staff.regularHours ?? 0} · OT {staff.otHours ?? 0} · DT {staff.dtHours ?? 0}
+                      {staff.premiumCost != null && staff.premiumCost > 0 && (
+                        <span> · +${Math.round(staff.premiumCost)}</span>
+                      )}
+                    </div>
+                  )}
+                </div>
                 <OvertimeBar hoursWorked={staff.hoursWorked} hoursLimit={staff.hoursLimit} riskLevel={staff.riskLevel} />
                 <span className={cn("ml-auto tabular-nums font-semibold",
                   staff.riskLevel === "at-limit" ? "text-red-600 dark:text-red-400"

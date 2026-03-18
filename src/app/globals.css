@@ -48,60 +48,77 @@
   --radius-2xl: 1rem;
 }
 
-/* ─── Reference style: light gray bg, green accent, mint sidebar ─── */
+/* ─── Design system v2: green anchor, modern neutrals ─── */
 :root {
-  --background: #F8F9FA;
-  --foreground: #333333;
+  /* Surfaces */
+  --background: #F6F7F8;
+  --foreground: #121416;
   --card: #FFFFFF;
-  --card-foreground: #333333;
+  --card-foreground: #121416;
   --popover: #FFFFFF;
-  --popover-foreground: #333333;
-  /* Vibrant green — active states, primary buttons */
+  --popover-foreground: #121416;
+
+  /* Brand (green stays) */
   --primary: #50B86B;
-  --primary-foreground: #FFFFFF;
-  /* Darker green — hero cards, CTAs */
+  --primary-foreground: #06110A;
   --primary-dark: #2E7D32;
-  --secondary: #F1F3F5;
-  --secondary-foreground: #333333;
-  --muted: #F1F3F5;
-  --muted-foreground: #666666;
-  --accent: #E9ECEF;
-  --accent-foreground: #333333;
-  --destructive: #EF5350;
+
+  /* Neutrals */
+  --secondary: #F0F2F3;
+  --secondary-foreground: #1B1E22;
+  --muted: #F0F2F3;
+  --muted-foreground: #5B6168;
+  --accent: #E7EAEC;
+  --accent-foreground: #1B1E22;
+  --border: rgba(18, 20, 22, 0.10);
+  --input: rgba(18, 20, 22, 0.10);
+  --ring: rgba(80, 184, 107, 0.65);
+
+  /* Semantics */
+  --destructive: #E5484D;
   --destructive-foreground: #FFFFFF;
-  --warning: #FFC107;
-  --border: #E9ECEF;
-  --input: #E9ECEF;
-  --ring: #50B86B;
+  --warning: #F5A524;
+
+  /* Charts (green-family + neutral) */
   --chart-1: #50B86B;
   --chart-2: #2E7D32;
   --chart-3: #BCE7BE;
   --chart-4: #81C784;
-  --chart-5: #A5D6A7;
-  /* Mint sidebar */
-  --sidebar: #E0F2E4;
-  --sidebar-foreground: #333333;
+  --chart-5: #DDE7DF;
+
+  /* Sidebar */
+  --sidebar: #EEF6F0;
+  --sidebar-foreground: #121416;
   --sidebar-primary: #50B86B;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #50B86B;
-  --sidebar-accent-foreground: #FFFFFF;
-  --sidebar-border: rgba(0, 0, 0, 0.06);
-  --sidebar-ring: #50B86B;
+  --sidebar-primary-foreground: #06110A;
+  --sidebar-accent: rgba(80, 184, 107, 0.14);
+  --sidebar-accent-foreground: #1B1E22;
+  --sidebar-border: rgba(18, 20, 22, 0.08);
+  --sidebar-ring: rgba(80, 184, 107, 0.65);
+
   /* Pastel green for progress/charts */
   --green-pastel: #BCE7BE;
 
-  --shadow-surface: 0 1px 2px rgba(0, 0, 0, 0.04);
-  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
-  --shadow-card-hover: 0 4px 12px rgba(0, 0, 0, 0.08), 0 2px 4px rgba(0, 0, 0, 0.04);
+  /* Motion tokens */
+  --ease-standard: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --dur-quick: 160ms;
+  --dur-standard: 220ms;
+  --dur-slow: 320ms;
+
+  /* Elevation */
+  --shadow-surface: 0 1px 2px rgba(18, 20, 22, 0.06);
+  --shadow-card: 0 10px 24px rgba(18, 20, 22, 0.06), 0 2px 4px rgba(18, 20, 22, 0.05);
+  --shadow-card-hover: 0 18px 44px rgba(18, 20, 22, 0.10), 0 4px 10px rgba(18, 20, 22, 0.06);
 }
 
 .dark {
-  --background: #F8F9FA;
-  --foreground: #333333;
+  /* App stays light; keep values consistent to avoid component surprises */
+  --background: #F6F7F8;
+  --foreground: #121416;
   --card: #FFFFFF;
-  --border: #E9ECEF;
-  --sidebar: #E0F2E4;
-  --sidebar-border: rgba(0, 0, 0, 0.06);
+  --border: rgba(18, 20, 22, 0.10);
+  --sidebar: #EEF6F0;
+  --sidebar-border: rgba(18, 20, 22, 0.08);
 }
 
 /* ─── Page background ─── */
@@ -118,12 +135,12 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   box-shadow: var(--shadow-card);
-  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+  transition: box-shadow var(--dur-standard) var(--ease-standard), border-color var(--dur-standard) var(--ease-standard);
 }
 
 .glass-card:hover {
   box-shadow: var(--shadow-card-hover);
-  border-color: rgba(80, 184, 107, 0.2);
+  border-color: rgba(80, 184, 107, 0.22);
 }
 
 .glass {
@@ -152,7 +169,7 @@
   border: 1px solid var(--border);
   border-radius: 10px;
   box-shadow: var(--shadow-surface);
-  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+  transition: background-color var(--dur-quick) var(--ease-standard), box-shadow var(--dur-quick) var(--ease-standard);
 }
 
 .glass-button:hover {
@@ -164,16 +181,16 @@
 .card-hover-motion {
   transform: translateY(0) scale(1);
   transition:
-    transform 200ms cubic-bezier(0.22, 0.61, 0.36, 1),
-    box-shadow 200ms cubic-bezier(0.22, 0.61, 0.36, 1),
-    border-color 200ms cubic-bezier(0.22, 0.61, 0.36, 1);
+    transform var(--dur-standard) var(--ease-standard),
+    box-shadow var(--dur-standard) var(--ease-standard),
+    border-color var(--dur-standard) var(--ease-standard);
   will-change: transform, box-shadow;
 }
 
 .card-hover-motion:hover {
   transform: translateY(-4px) scale(1.01);
   box-shadow: var(--shadow-card-hover);
-  border-color: rgba(80, 184, 107, 0.2);
+  border-color: rgba(80, 184, 107, 0.22);
 }
 
 .card-hover-motion:focus-visible {
@@ -231,7 +248,16 @@
 }
 
 .animate-page-in {
-  animation: page-in 0.4s ease-out forwards;
+  animation: page-in var(--dur-slow) var(--ease-standard) forwards;
+}
+
+@keyframes section-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-section-in {
+  animation: section-in var(--dur-slow) var(--ease-standard) forwards;
 }
 
 @layer base {

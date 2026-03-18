@@ -1,10 +1,12 @@
 "use client"
 
-import { type ReactNode } from "react"
+import { Suspense, type ReactNode } from "react"
 import { useSidebar } from "@/hooks/use-sidebar"
 import { useAIPanel } from "@/hooks/use-ai-panel"
 import { Sidebar } from "@/components/layout/sidebar"
 import { Topbar } from "@/components/layout/topbar"
+import { AIDrawer } from "@/components/layout/ai-drawer"
+import { CommandPalette } from "@/components/layout/command-palette"
 
 interface AppShellProps {
   children: ReactNode
@@ -37,7 +39,13 @@ export function AppShell({ children }: AppShellProps) {
         </main>
       </div>
 
-      {/* AI panel placeholder - will add later */}
+      <CommandPalette />
+      <Suspense fallback={null}>
+        <AIDrawer
+          open={aiPanel.isOpen}
+          onOpenChange={(open) => (open ? aiPanel.open() : aiPanel.close())}
+        />
+      </Suspense>
     </div>
   )
 }
