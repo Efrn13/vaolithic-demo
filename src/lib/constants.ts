@@ -1,5 +1,7 @@
 import {
   Home,
+  FileBarChart,
+  ListTodo,
   Users,
   Stethoscope,
   Building2,
@@ -31,6 +33,7 @@ export const navGroups: NavGroup[] = [
     label: "",
     items: [
       { label: "Home",           href: "/dashboard",      icon: Home },
+      { label: "Worklist",       href: "/worklist",       icon: ListTodo },
       { label: "Residents",      href: "/residents",      icon: Users },
       { label: "Clinical",       href: "/clinical",       icon: Stethoscope },
       { label: "Staffing",       href: "/staff",          icon: UserCog },
@@ -41,6 +44,7 @@ export const navGroups: NavGroup[] = [
       { label: "Dining",         href: "/dining",         icon: UtensilsCrossed },
       { label: "Communications", href: "/communications", icon: MessageSquare },
       { label: "Compliance",     href: "/compliance",     icon: ShieldCheck },
+      { label: "Reports",        href: "/reports",        icon: FileBarChart },
       { label: "Settings",       href: "/settings",       icon: Settings },
     ],
   },

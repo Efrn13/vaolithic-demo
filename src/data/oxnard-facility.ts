@@ -1,10 +1,43 @@
 import type { Resident, EmergencyContact, Medication, Vitals } from "../types/resident"
+import type {
+  CareServiceCategory,
+  CareServiceEvent,
+  CareTrackerData,
+  CareTrackerResident,
+  CareTrackerRevenueSignal,
+} from "./care-tracker"
+import type { WorkItem, WorklistData } from "../types/workflows"
 import type { AdmissionsData, AdmissionProspect, ReadinessChecklist } from "./admissions"
+import type { ArchiveRecord, ArchivesData, ArchivedDocumentSummary, ArchiveTimeline } from "./archives"
 import type { BillingData, OutstandingAccount, PayerMixEntry, RecentTransaction } from "./billing"
+import type { CareLevelWatchData, CareLevelReview } from "./care-level-watch"
+import type {
+  ResidentChartNote,
+  ResidentChartingData,
+  ResidentFaceSheetData,
+} from "./charting"
 import type { ClinicalDashboardData } from "./clinical-dashboard"
 import type { CommunicationsData, CommunicationsThread } from "./communications"
 import type { DashboardData } from "./dashboard"
+import type { DemoStorylinesData } from "./demo-storylines"
+import type {
+  IncidentCategory,
+  IncidentCenterData,
+  IncidentFollowUp,
+  IncidentNotification,
+  IncidentRecord,
+  IncidentSeverity,
+  IncidentSourceModule,
+  IncidentStatus,
+} from "./incidents"
 import type { OperationsData, ComplianceItem, UnitReadiness, WorkOrder } from "./operations"
+import type {
+  ReportCategory,
+  ReportDefinition,
+  ReportPreviewRow,
+  ReportRun,
+  ReportingData,
+} from "./reports"
 import type { Transition } from "./transitions"
 import type { TransitionsData } from "./transitions"
 
@@ -1296,6 +1329,7 @@ export function buildOxnardAdmissionsData(): AdmissionsData {
 }
 
 export function buildOxnardBillingData(): BillingData {
+  const careLevelWatch = buildOxnardCareLevelWatchData()
   const outstandingAccounts: OutstandingAccount[] = [
     {
       id: "ar-001",
@@ -1406,6 +1440,7 @@ export function buildOxnardBillingData(): BillingData {
     aiSignals: [
       "George Sullivan move-in delay is holding back $5,400 in monthly revenue.",
       "Betty Anderson LOA hold leaves $5,000 of temporary March revenue exposure.",
+      `${careLevelWatch.summary.pendingBillingUpdates} care-level updates still need billing posting to capture $${careLevelWatch.summary.monthlyRevenuePendingBilling.toLocaleString()} in recurring revenue.`,
       "Four long-term-care balances require follow-up before month-end close.",
     ],
     alerts: [
@@ -1436,6 +1471,16 @@ export function buildOxnardBillingData(): BillingData {
         resident: "Donald Washington",
         unit: "306-A",
         revenueImpact: 6200,
+      },
+      {
+        id: "ba-004",
+        severity: "high",
+        text: "Margaret Thompson and Eleanor Vance both have approved care-level updates that are not yet reflected in billing.",
+        revenueImpact: careLevelWatch.summary.monthlyRevenuePendingBilling,
+        aiAction: {
+          label: "Post Care Updates",
+          description: "Billing should not wait on month-end to capture clinically approved support addenda.",
+        },
       },
     ],
     arAging,
@@ -2057,7 +2102,176 @@ export function buildOxnardCommunicationsData(): CommunicationsData {
   }
 }
 
+export function buildOxnardIncidentCenterData(): IncidentCenterData {
+  const incidents = [
+    incidentRecord(
+      "inc-1",
+      "r-005",
+      "Fall with no injury",
+      "fall",
+      "critical",
+      "open",
+      "PT reassessment pending",
+      "Mar 17, 2:30 AM",
+      0,
+      "AL East",
+      "Resident found seated on the floor beside bed during overnight rounding. Vitals were stable, no visible injury was observed, and family notification went out within 20 minutes.",
+      {
+        witnesses: ["Night CNA", "Charge nurse"],
+        interventions: [
+          "Neuro checks started every 4 hours",
+          "Family notified at 2:48 AM",
+          "PT reassessment order requested",
+          "Bedside fall mat repositioned before shift change",
+        ],
+        rootCauseTags: ["Overnight toileting", "Transfer support timing", "Postural instability"],
+        notifications: [
+          incidentNotification("inc-1-note-1", "Family", "sent", "2:48 AM"),
+          incidentNotification("inc-1-note-2", "Physician", "pending", "Before 10:00 AM"),
+          incidentNotification("inc-1-note-3", "Clinical director", "sent", "6:15 AM"),
+        ],
+        followUps: [
+          incidentFollowUpAction("inc-1-follow-up-1", "Schedule PT reassessment", "Jennifer Adams RN", "Today", "due-today"),
+          incidentFollowUpAction("inc-1-follow-up-2", "Close fall-prevention care plan update", "Jennifer Adams RN", "Past due", "overdue"),
+          incidentFollowUpAction("inc-1-follow-up-3", "Obtain physician co-sign on incident note", "Dr. Sarah Patel", "Today", "due-today"),
+        ],
+        sourceModule: "clinical",
+      },
+    ),
+    incidentRecord(
+      "inc-2",
+      "r-002",
+      "Agitation escalation",
+      "behavioral",
+      "high",
+      "monitoring",
+      "Care conference requested",
+      "Mar 16, 7:40 PM",
+      1,
+      "MC North",
+      "Two evening agitation episodes escalated to exit-seeking behavior before redirection and PRN support stabilized the resident for the remainder of the shift.",
+      {
+        witnesses: ["Overnight CNA", "Med Tech"],
+        interventions: [
+          "Behavior log updated after both episodes",
+          "PRN intervention documented after failed first redirect",
+          "Low-stimulation quiet-room reset completed",
+        ],
+        rootCauseTags: ["Sundowning", "Routine disruption", "Family visit change"],
+        notifications: [
+          incidentNotification("inc-2-note-1", "Clinical leadership", "sent", "8:20 PM"),
+          incidentNotification("inc-2-note-2", "Family", "pending", "By noon"),
+        ],
+        followUps: [
+          incidentFollowUpAction("inc-2-follow-up-1", "Confirm family care conference slot", "Jennifer Adams RN", "Today", "due-today"),
+          incidentFollowUpAction("inc-2-follow-up-2", "Update behavior intervention plan", "Memory Care lead", "Mar 18", "pending"),
+        ],
+        sourceModule: "communications",
+        repeatResident: true,
+      },
+    ),
+    incidentRecord(
+      "inc-3",
+      "r-007",
+      "Transfer near miss",
+      "care-variance",
+      "high",
+      "open",
+      "Transfer protocol huddle due",
+      "Mar 17, 6:10 AM",
+      0,
+      "MC East",
+      "A single-staff transfer attempt created a near-fall risk before a second aide arrived. No injury occurred, but the event confirms the missed two-person assist should be treated as an active safety variance.",
+      {
+        witnesses: ["MC Lead CNA"],
+        interventions: [
+          "Second aide completed the transfer safely",
+          "Two-person assist flag was re-briefed at shift huddle",
+          "Missed service captured in Care Tracker for same-shift follow-up",
+        ],
+        rootCauseTags: ["Staffing pressure", "Missed service", "Transfer protocol"],
+        notifications: [
+          incidentNotification("inc-3-note-1", "Charge nurse", "sent", "6:20 AM"),
+        ],
+        followUps: [
+          incidentFollowUpAction("inc-3-follow-up-1", "Run transfer protocol huddle with MC team", "MC Lead CNA", "This shift", "due-today"),
+          incidentFollowUpAction("inc-3-follow-up-2", "Audit missed two-person assist in Care Tracker", "Clinical Ops", "Today", "due-today"),
+        ],
+        sourceModule: "care-tracker",
+      },
+    ),
+  ]
+
+  const trend = [
+    { label: "Wed", open: 2, resolved: 1 },
+    { label: "Thu", open: 1, resolved: 2 },
+    { label: "Fri", open: 3, resolved: 1 },
+    { label: "Sat", open: 2, resolved: 2 },
+    { label: "Sun", open: 1, resolved: 1 },
+    { label: "Mon", open: 2, resolved: 0 },
+    { label: "Tue", open: incidents.length, resolved: 1 },
+  ]
+
+  const focusQueue = incidents
+    .flatMap((incident) =>
+      incident.followUps.map((followUp) => ({
+        id: `${incident.id}-${followUp.id}`,
+        incidentId: incident.id,
+        residentId: incident.residentId,
+        residentName: incident.residentName,
+        room: incident.room,
+        title: followUp.title,
+        detail: incident.statusLabel,
+        owner: followUp.owner,
+        dueLabel: followUp.dueLabel,
+        severity: incident.severity,
+        status: followUp.status,
+      })),
+    )
+    .sort((a, b) => {
+      const statusRank = { overdue: 0, "due-today": 1, pending: 2 }
+      const severityRank = { critical: 0, high: 1, medium: 2 }
+      return (
+        (statusRank[a.status] ?? 3) - (statusRank[b.status] ?? 3) ||
+        (severityRank[a.severity] ?? 3) - (severityRank[b.severity] ?? 3)
+      )
+    })
+
+  const typeBreakdown = [
+    { category: "fall" as const, label: "Falls", count: incidents.filter((incident) => incident.category === "fall").length },
+    { category: "behavioral" as const, label: "Behavioral", count: incidents.filter((incident) => incident.category === "behavioral").length },
+    { category: "care-variance" as const, label: "Care variance", count: incidents.filter((incident) => incident.category === "care-variance").length },
+  ].filter((item) => item.count > 0)
+
+  const locationCounts = incidents.reduce<Record<string, number>>((acc, incident) => {
+    acc[incident.locationLabel] = (acc[incident.locationLabel] ?? 0) + 1
+    return acc
+  }, {})
+
+  return {
+    operatingDate: "2026-03-17",
+    summary: {
+      openIncidents: incidents.length,
+      criticalIncidents: incidents.filter((incident) => incident.severity === "critical").length,
+      followUpsDue: focusQueue.filter((item) => item.status !== "pending").length,
+      pendingNotifications: incidents.flatMap((incident) => incident.notifications).filter((note) => note.status === "pending").length,
+      repeatResidents: incidents.filter((incident) => incident.repeatResident).length,
+      resolvedLast7Days: trend.reduce((sum, point) => sum + point.resolved, 0),
+    },
+    aiSignals: [
+      "Memory Care incident pressure is clustering around staffing-dependent workflows, not isolated resident behavior alone.",
+      "If Thompson fall follow-up and Campbell transfer protocol close today, Oxnard removes two of the three acute incident drivers before evening handoff.",
+    ],
+    incidents,
+    focusQueue,
+    trend,
+    typeBreakdown,
+    locationBreakdown: Object.entries(locationCounts).map(([label, count]) => ({ label, count })),
+  }
+}
+
 export function buildOxnardClinicalDashboardData(): ClinicalDashboardData {
+  const incidentCenter = buildOxnardIncidentCenterData()
   const highRiskResidents = [
     highRiskResident("r-005", "Margaret Thompson", "214-B", "Fall at 2:30 AM with PT reassessment still unscheduled.", ["Fall Risk", "Post-Incident"], "critical"),
     highRiskResident("r-002", "Harold Mitchell", "MC-12", "Escalating evening agitation with family conference pending.", ["Decline Watch", "High Acuity"], "critical"),
@@ -2088,10 +2302,17 @@ export function buildOxnardClinicalDashboardData(): ClinicalDashboardData {
     { id: "doc-4", residentId: "r-001", description: "Eleanor Vance initial care plan narrative is not finalized in the chart.", severity: "medium" as const, dueDate: "Mar 19" },
   ]
 
-  const incidentItems = [
-    incidentItem("inc-1", "r-005", "Margaret Thompson", "214-B", "Fall with no injury", "PT reassessment pending", 0),
-    incidentItem("inc-2", "r-002", "Harold Mitchell", "MC-12", "Agitation escalation", "Care conference requested", 1),
-  ]
+  const incidentItems = incidentCenter.incidents.map((incident) =>
+    incidentItem(
+      incident.id,
+      incident.residentId,
+      incident.residentName,
+      incident.room,
+      incident.incidentType,
+      incident.statusLabel,
+      incident.daysOpen,
+    ),
+  )
 
   const physicianOrderItems = [
     physicianOrder("po-1", "r-004", "Robert Garcia", "305-A", "Furosemide clarification order awaiting Dr. Patel signature.", "high"),
@@ -2323,6 +2544,1164 @@ export function buildOxnardClinicalDashboardData(): ClinicalDashboardData {
   }
 }
 
+export function buildOxnardCareTrackerData(): CareTrackerData {
+  const residents: CareTrackerResident[] = [
+    careTrackerResident("ctr-001", "r-005", ["Post-fall", "2-person assist"], [
+      careServiceEvent("svc-001", "r-005", "Post-fall neuro check", "safety", "6:15 AM", "Jennifer Adams RN", "completed", {
+        note: "Completed during early post-fall rounds before breakfast.",
+      }),
+      careServiceEvent("svc-002", "r-005", "Toileting assist", "adl", "8:00 AM", "AL CNA Team", "completed"),
+      careServiceEvent("svc-003", "r-005", "Two-person transfer assist", "adl", "1:45 PM", "Float CNA", "late", {
+        note: "Documented 25 minutes late while therapy transport was finishing.",
+      }),
+      careServiceEvent("svc-004", "r-005", "Evening shower assist", "adl", "7:00 PM", "AL CNA Team", "scheduled"),
+    ]),
+    careTrackerResident("ctr-002", "r-004", ["Post-hospital", "Respiratory watch"], [
+      careServiceEvent("svc-005", "r-004", "Weight and edema check", "safety", "7:30 AM", "Lisa Park RN", "completed"),
+      careServiceEvent("svc-006", "r-004", "Fluid intake coaching", "nutrition", "9:30 AM", "Med Tech", "late", {
+        note: "Coaching happened after physician callback window reopened.",
+      }),
+      careServiceEvent("svc-007", "r-004", "Respiratory observation after exertion", "respiratory", "11:20 AM", "Lisa Park RN", "completed", {
+        isUnscheduled: true,
+        billableAmount: 95,
+        revenueStatus: "captured",
+        note: "AI flagged the observation as billable because it exceeded routine monitoring scope.",
+      }),
+      careServiceEvent("svc-008", "r-004", "Medication cueing", "med-support", "1:00 PM", "Med Tech", "completed"),
+    ]),
+    careTrackerResident("ctr-003", "r-002", ["Behavior support", "Memory care"], [
+      careServiceEvent("svc-009", "r-002", "Behavioral redirect rounds", "behavioral", "8:45 AM", "MC Lead CNA", "completed"),
+      careServiceEvent("svc-010", "r-002", "Meal cueing and hydration", "nutrition", "12:00 PM", "Dining + MC CNA", "completed"),
+      careServiceEvent("svc-011", "r-002", "Toileting assist", "adl", "1:30 PM", "MC CNA", "partial", {
+        note: "Accepted cueing but declined full clothing change after redirection.",
+      }),
+      careServiceEvent("svc-012", "r-002", "Evening shower assist", "adl", "6:30 PM", "MC CNA Team", "scheduled"),
+    ]),
+    careTrackerResident("ctr-004", "r-007", ["2-person transfer", "Parkinson's"], [
+      careServiceEvent("svc-013", "r-007", "Two-person transfer assist", "adl", "7:20 AM", "MC CNA Team", "missed", {
+        note: "Window slipped while staff were tied up with the Thompson post-fall workflow.",
+      }),
+      careServiceEvent("svc-014", "r-007", "Mobility assist", "adl", "10:15 AM", "Rehab Aide", "completed"),
+      careServiceEvent("svc-015", "r-007", "Parkinson's meal setup", "nutrition", "12:00 PM", "Dining Aide", "completed"),
+      careServiceEvent("svc-016", "r-007", "Laundry pickup", "laundry", "2:10 PM", "Housekeeping", "completed", {
+        isUnscheduled: true,
+        billableAmount: 35,
+        revenueStatus: "pending-review",
+        note: "Requested outside normal schedule after linen change during mobility support.",
+      }),
+    ]),
+    careTrackerResident("ctr-005", "r-001", ["New admission", "Orientation"], [
+      careServiceEvent("svc-017", "r-001", "Morning orientation escort", "safety", "9:00 AM", "Maria Santos MSW", "completed"),
+      careServiceEvent("svc-018", "r-001", "Bathing assist", "adl", "11:00 AM", "AL CNA Team", "completed"),
+      careServiceEvent("svc-019", "r-001", "Medication supervision", "med-support", "1:00 PM", "Med Tech", "completed"),
+      careServiceEvent("svc-020", "r-001", "Welcome room reset", "housekeeping", "3:00 PM", "Housekeeping", "scheduled"),
+    ]),
+    careTrackerResident("ctr-006", "r-011", ["Wander support", "Routine cueing"], [
+      careServiceEvent("svc-021", "r-011", "Meal cueing", "nutrition", "8:00 AM", "MC CNA", "completed"),
+      careServiceEvent("svc-022", "r-011", "Laundry assist", "laundry", "10:00 AM", "Housekeeping", "completed"),
+      careServiceEvent("svc-023", "r-011", "Safety rounding", "safety", "2:30 PM", "MC CNA", "late", {
+        note: "Rounded 18 minutes late during a wander redirection on the opposite hall.",
+      }),
+      careServiceEvent("svc-024", "r-011", "Behavioral reassurance", "behavioral", "3:15 PM", "MC CNA", "completed", {
+        isUnscheduled: true,
+        billableAmount: 55,
+        revenueStatus: "captured",
+        note: "Extended reassurance support documented after a prolonged sundowning episode.",
+      }),
+    ]),
+  ]
+
+  const allServices = residents.flatMap((resident) => resident.services)
+  const scheduledServices = allServices.filter((item) => !item.isUnscheduled)
+  const completedServices = allServices.filter((item) => item.status === "completed").length
+  const lateServices = allServices.filter((item) => item.status === "late").length
+  const missedServices = allServices.filter((item) => item.status === "missed").length
+  const partialServices = allServices.filter((item) => item.status === "partial").length
+  const unscheduledServices = allServices.filter((item) => item.isUnscheduled).length
+  const completionPct = Math.round(
+    ((completedServices + lateServices + partialServices) / Math.max(scheduledServices.length, 1)) * 100,
+  )
+  const revenueCaptured = allServices.reduce(
+    (sum, item) => sum + (item.revenueStatus === "captured" ? item.billableAmount ?? 0 : 0),
+    0,
+  )
+  const revenuePendingReview = allServices.reduce(
+    (sum, item) => sum + (item.revenueStatus === "pending-review" ? item.billableAmount ?? 0 : 0),
+    0,
+  )
+  const exceptionQueue = allServices.filter(
+    (item) =>
+      item.status === "late" ||
+      item.status === "missed" ||
+      item.status === "partial" ||
+      item.revenueStatus === "pending-review",
+  )
+  const revenueSignals: CareTrackerRevenueSignal[] = allServices
+    .filter((item) => item.billableAmount && item.revenueStatus)
+    .map((item) => ({
+      id: `rev-${item.id}`,
+      residentId: item.residentId,
+      residentName: item.residentName,
+      room: item.room,
+      title: item.isUnscheduled ? `Unscheduled ${item.serviceName}` : item.serviceName,
+      description:
+        item.revenueStatus === "captured"
+          ? "Documentation was strong enough to keep the service billable without extra review."
+          : "Documentation needs billing review before the service can be posted.",
+      amount: item.billableAmount ?? 0,
+      status: item.revenueStatus!,
+    }))
+
+  const serviceMixLabels: Record<CareServiceCategory, string> = {
+    adl: "ADL",
+    safety: "Safety",
+    nutrition: "Nutrition",
+    "med-support": "Med Support",
+    behavioral: "Behavioral",
+    laundry: "Laundry",
+    housekeeping: "Housekeeping",
+    respiratory: "Respiratory",
+  }
+
+  const serviceMix = (Object.keys(serviceMixLabels) as CareServiceCategory[])
+    .map((category) => ({
+      category,
+      label: serviceMixLabels[category],
+      count: allServices.filter((item) => item.category === category).length,
+    }))
+    .filter((item) => item.count > 0)
+
+  return {
+    operatingDate: OPERATING_DATE,
+    summary: {
+      scheduledServices: scheduledServices.length,
+      completedServices,
+      lateServices,
+      missedServices,
+      partialServices,
+      unscheduledServices,
+      completionPct,
+      exceptionCount: exceptionQueue.length,
+      revenueCaptured,
+      revenuePendingReview,
+    },
+    aiSignals: [
+      "Three care-tracker exceptions are clustering in higher-acuity residents, so the team should intervene before evening routines stack up.",
+      "Two unscheduled services have already converted into billable support, and one additional service still needs billing review.",
+      "Dorothy Campbell's missed transfer assist is the clearest point-of-care reliability risk on the board today.",
+    ],
+    residents,
+    exceptionQueue,
+    revenueSignals,
+    serviceMix,
+  }
+}
+
+export function buildOxnardCareLevelWatchData(): CareLevelWatchData {
+  const clinical = buildOxnardClinicalDashboardData()
+
+  const margaretAssessment =
+    clinical.assessmentsDue.items.find((item) => item.residentId === "r-005") ??
+    assessmentItem("ad-fallback-r005", "r-005", "Margaret Thompson", "214-B", "Post-fall reassessment", "Mar 17", "due-today", "Jennifer Adams RN", "AL")
+  const robertAssessment =
+    clinical.assessmentsDue.items.find((item) => item.residentId === "r-004") ??
+    assessmentItem("ad-fallback-r004", "r-004", "Robert Garcia", "305-A", "30-day post-hospital review", "Mar 31", "due-soon", "Lisa Park RN", "AL")
+  const haroldAssessment =
+    clinical.assessmentsDue.items.find((item) => item.residentId === "r-002") ??
+    assessmentItem("ad-fallback-r002", "r-002", "Harold Mitchell", "MC-12", "Behavioral assessment update", "Mar 18", "due-soon", "Dr. Nguyen", "MC")
+  const eleanorAssessment =
+    clinical.assessmentsDue.items.find((item) => item.residentId === "r-001") ??
+    assessmentItem("ad-fallback-r001", "r-001", "Eleanor Vance", "204-A", "Initial cognitive screening", "Mar 18", "due-soon", "Lisa Park RN", "AL")
+
+  const items: CareLevelReview[] = [
+    {
+      id: "cl-001",
+      residentId: "r-005",
+      residentName: "Margaret Thompson",
+      room: "214-B",
+      currentCareLevel: "AL",
+      recommendedCareLevel: "AL Plus Transfers",
+      assessmentType: margaretAssessment.assessmentType,
+      dueDate: margaretAssessment.dueDate,
+      status: "urgent",
+      reason:
+        "The Mar 17 fall and slower transfer tolerance now require temporary two-person support plus a short-term fall-prevention addendum.",
+      monthlyRevenueDelta: 180,
+      staffingHoursDeltaWeekly: 6,
+      staffingCostDeltaMonthly: 260,
+      staffingImpactLabel: "+6 aide hrs/wk for transfer and toileting coverage",
+      approvalStatus: "Needs clinical sign-off today",
+      billingState: "pending-update",
+      billingStatus: "Pending billing update",
+      clinicalOwner: "Jennifer Adams RN",
+      billingOwner: "Nina Patel",
+      staffingOwner: "Sarah Chen",
+      nextAction:
+        "Complete the post-fall reassessment and send the temporary support addendum to billing before afternoon handoff.",
+      aiSummary:
+        "AI expects the care uplift to be delivered anyway, so leaving billing unposted would create avoidable leakage.",
+    },
+    {
+      id: "cl-002",
+      residentId: "r-004",
+      residentName: "Robert Garcia",
+      room: "305-A",
+      currentCareLevel: "AL",
+      recommendedCareLevel: "AL Recovery Watch",
+      assessmentType: robertAssessment.assessmentType,
+      dueDate: robertAssessment.dueDate,
+      status: "pending-billing",
+      reason:
+        "Post-hospital monitoring still includes extra respiratory checks, edema coaching, and med oversight beyond his pre-admit baseline.",
+      monthlyRevenueDelta: 240,
+      staffingHoursDeltaWeekly: 3,
+      staffingCostDeltaMonthly: 140,
+      staffingImpactLabel: "+3 nurse-support hrs/wk while recovery monitoring stays active",
+      approvalStatus: "Clinical review already aligns with the recovery plan",
+      billingState: "queued",
+      billingStatus: "Queued for April invoice build",
+      clinicalOwner: "Lisa Park RN",
+      billingOwner: "Nina Patel",
+      staffingOwner: "Sarah Chen",
+      nextAction:
+        "Keep the post-hospital service add-on queued so the Mar 31 review closes into billing instead of aging in notes.",
+      aiSummary:
+        "This is the cleanest example of hospital-return monitoring converting into a time-bound revenue and staffing signal.",
+    },
+    {
+      id: "cl-003",
+      residentId: "r-002",
+      residentName: "Harold Mitchell",
+      room: "MC-12",
+      currentCareLevel: "MC",
+      recommendedCareLevel: "MC Behavioral Support Plus",
+      assessmentType: haroldAssessment.assessmentType,
+      dueDate: haroldAssessment.dueDate,
+      status: "urgent",
+      reason:
+        "Escalating evening agitation, PRN use, and the pending family conference all point to a higher behavior-support intensity plan.",
+      monthlyRevenueDelta: 430,
+      staffingHoursDeltaWeekly: 8,
+      staffingCostDeltaMonthly: 360,
+      staffingImpactLabel: "+8 behavior-support hrs/wk concentrated on evenings",
+      approvalStatus: "Family conference still pending",
+      billingState: "awaiting-approval",
+      billingStatus: "Waiting on family plan approval",
+      clinicalOwner: "Dr. Nguyen",
+      billingOwner: "Nina Patel",
+      staffingOwner: "Sarah Chen",
+      nextAction:
+        "Hold Thursday's family conference, finalize the behavior-support addendum, and release the revised plan to staffing and billing together.",
+      aiSummary:
+        "If Harold's support level changes, staffing and billing should update in the same motion to avoid under-resourcing Memory Care.",
+    },
+    {
+      id: "cl-004",
+      residentId: "r-001",
+      residentName: "Eleanor Vance",
+      room: "204-A",
+      currentCareLevel: "AL",
+      recommendedCareLevel: "AL Level 2 Confirmation",
+      assessmentType: eleanorAssessment.assessmentType,
+      dueDate: eleanorAssessment.dueDate,
+      status: "ready",
+      reason:
+        "Her first-week baseline shows more hands-on medication cueing and orientation support than the move-in packet originally priced.",
+      monthlyRevenueDelta: 400,
+      staffingHoursDeltaWeekly: 4,
+      staffingCostDeltaMonthly: 175,
+      staffingImpactLabel: "+4 orientation and med-cueing hrs/wk",
+      approvalStatus: "Admission plan is ready for revenue confirmation",
+      billingState: "pending-update",
+      billingStatus: "Pending final care plan post",
+      clinicalOwner: "Lisa Park RN",
+      billingOwner: "Nina Patel",
+      staffingOwner: "Sarah Chen",
+      nextAction:
+        "Finalize the 14-day admission level confirmation so the updated service plan is visible to billing before month-end.",
+      aiSummary:
+        "Eleanor is the cleanest new-admission example of real care intensity exceeding the original referral estimate.",
+    },
+  ]
+
+  const pendingBillingUpdates = items.filter((item) =>
+    item.billingState === "pending-update" || item.billingState === "queued",
+  )
+
+  return {
+    summary: {
+      activeReviews: items.length,
+      urgentReviews: items.filter((item) => item.status === "urgent").length,
+      pendingBillingUpdates: pendingBillingUpdates.length,
+      monthlyRevenueOpportunity: items.reduce((sum, item) => sum + item.monthlyRevenueDelta, 0),
+      monthlyRevenuePendingBilling: pendingBillingUpdates.reduce(
+        (sum, item) => sum + item.monthlyRevenueDelta,
+        0,
+      ),
+      staffingHoursDeltaWeekly: items.reduce(
+        (sum, item) => sum + item.staffingHoursDeltaWeekly,
+        0,
+      ),
+      staffingCostDeltaMonthly: items.reduce(
+        (sum, item) => sum + item.staffingCostDeltaMonthly,
+        0,
+      ),
+    },
+    aiSignals: [
+      "Four residents are under active care-level review, representing $1,250/mo of recurring revenue opportunity if the plan updates are posted cleanly.",
+      "Three of those reviews already have billing implications, but only two are ready to post without waiting on another clinical or family touch.",
+      "Harold Mitchell is the clearest example where staffing and billing must move together after the reassessment lands.",
+    ],
+    items,
+  }
+}
+
+export function buildOxnardResidentChartingData(residentId: string): ResidentChartingData {
+  const resident = requireResident(residentId)
+  const clinical = buildOxnardClinicalDashboardData()
+  const incidentCenter = buildOxnardIncidentCenterData()
+  const careTracker = buildOxnardCareTrackerData()
+
+  const progressNotes = (clinical.progressNotes?.items ?? [])
+    .filter((item) => item.residentId === residentId)
+    .map((item) =>
+      residentChartNote(
+        item.id,
+        residentId,
+        normalizeChartNoteType(item.noteType),
+        item.author,
+        item.timestamp,
+        item.noteType,
+        item.snippet,
+        {
+          flagged: item.flagged,
+          linkedModule: { label: "Clinical Operations", href: "/clinical" },
+          tags: [resident.shortCareLevel, resident.acuityLevel],
+        },
+      ),
+    )
+
+  const familyNotes = clinical.familyClinicalFollowUp.items
+    .filter((item) => item.residentId === residentId)
+    .map((item, index) =>
+      residentChartNote(
+        `family-${residentId}-${index + 1}`,
+        residentId,
+        "Family Follow-Up",
+        OXNARD_OWNER,
+        familyFollowUpTimestamp(residentId, index),
+        `${item.familyMember} follow-up`,
+        `${item.reason}. Follow-up remains open and should be closed before the next communication sweep.`,
+        {
+          flagged: index === 0,
+          linkedModule: { label: "Communications", href: "/communications" },
+          tags: ["Family", item.timeAgo],
+        },
+      ),
+    )
+
+  const orderNotes = clinical.physicianOrders.items
+    .filter((item) => item.residentId === residentId)
+    .slice(0, 1)
+    .map((item) =>
+      residentChartNote(
+        `order-${item.id}`,
+        residentId,
+        "Provider Note",
+        item.physician ?? resident.primaryPhysician,
+        providerNoteTimestamp(residentId),
+        item.orderType ?? "Order review",
+        item.description,
+        {
+          linkedModule: { label: "Physician Orders", href: "/clinical/physician-orders" },
+          tags: ["Order", item.urgency],
+        },
+      ),
+    )
+
+  const incident = incidentCenter.incidents.find((item) => item.residentId === residentId)
+  const incidentNotes =
+    incident && !progressNotes.some((note) => note.noteType === "Incident Note")
+      ? [
+          residentChartNote(
+            `incident-${incident.id}`,
+            residentId,
+            "Incident Note",
+            "Clinical Ops",
+            incident.occurredAt,
+            incident.incidentType,
+            `${incident.summary} Follow-up still includes ${incident.followUps.map((item) => item.title).join(", ").toLowerCase()}.`,
+            {
+              flagged: incident.severity === "critical",
+              linkedModule: { label: "Incident Center", href: "/clinical/incidents" },
+              tags: incident.rootCauseTags,
+            },
+          ),
+        ]
+      : []
+
+  const careTrackerResident = careTracker.residents.find((item) => item.residentId === residentId)
+  const careTrackerNotes = (careTrackerResident?.services ?? [])
+    .filter((item) => item.status !== "completed" || item.isUnscheduled)
+    .slice(0, 2)
+    .map((item) =>
+      residentChartNote(
+        `care-${item.id}`,
+        residentId,
+        "Care Tracker",
+        item.assignedTo,
+        careServiceTimestamp(item.windowLabel),
+        item.serviceName,
+        item.note ??
+          (item.isUnscheduled
+            ? `Unscheduled ${item.serviceName.toLowerCase()} was documented for billing review.`
+            : `${item.serviceName} remains ${item.status} and should be reviewed before handoff.`),
+        {
+          linkedModule: { label: "Care Tracker", href: "/clinical/care-tracker" },
+          tags: [item.category, item.status, item.isUnscheduled ? "unscheduled" : resident.shortCareLevel],
+        },
+      ),
+    )
+
+  const manualNotes: Record<string, ResidentChartNote[]> = {
+    "r-002": [
+      residentChartNote(
+        "late-r-002-1",
+        "r-002",
+        "Late Entry",
+        "Overnight CNA",
+        "Mar 17, 9:05 AM",
+        "Late entry for overnight agitation episode",
+        "Late entry added after shift handoff to document the second evening escalation, PRN response, and safe redirection back to room.",
+        {
+          lateEntry: {
+            originalDate: "Mar 16, 10:45 PM",
+            reason: "Entered after handoff once the overnight behavior log and witness details were verified.",
+          },
+          linkedModule: { label: "Incident Center", href: "/clinical/incidents" },
+          tags: ["Late entry", "Behavioral"],
+        },
+      ),
+    ],
+  }
+
+  const notes = [
+    ...progressNotes,
+    ...(manualNotes[residentId] ?? []),
+    ...incidentNotes,
+    ...familyNotes,
+    ...orderNotes,
+    ...careTrackerNotes,
+  ]
+
+  if (notes.length < 2) {
+    resident.aiInsights.slice(0, 2 - notes.length).forEach((insight, index) => {
+      notes.push(
+        residentChartNote(
+          `insight-${residentId}-${index + 1}`,
+          residentId,
+          resident.status === "LOA" ? "Clinical Note" : "Admission Follow-Up",
+          OXNARD_OWNER,
+          insightTimestamp(index),
+          "Resident update",
+          insight,
+          {
+            tags: [resident.shortCareLevel, "AI summary"],
+          },
+        ),
+      )
+    })
+  }
+
+  const dedupedNotes = dedupeChartNotes(notes)
+  const sortedNotes = [...dedupedNotes].sort((a, b) => chartTimestampValue(b.timestamp) - chartTimestampValue(a.timestamp))
+  const familyTouches = sortedNotes.filter((item) => item.noteType === "Family Follow-Up").length
+  const openClinicalLoops =
+    clinical.assessmentsDue.items.filter((item) => item.residentId === residentId).length +
+    clinical.carePlans.items.filter((item) => item.residentId === residentId).length +
+    clinical.physicianOrders.items.filter((item) => item.residentId === residentId).length +
+    clinical.incidentFollowUp.items.filter((item) => item.residentId === residentId).length
+
+  const aiSignals = [
+    incident
+      ? `${resident.fullName}'s chart still has an open ${incident.incidentType.toLowerCase()} loop touching clinical follow-up and handoff discipline.`
+      : `${resident.fullName}'s chart is currently being driven more by routine follow-up than acute incident work.`,
+    careTrackerResident && careTrackerResident.exceptionCount > 0
+      ? `Point-of-care documentation shows ${careTrackerResident.exceptionCount} active care execution exception${careTrackerResident.exceptionCount > 1 ? "s" : ""} tied to this resident today.`
+      : `Today's service documentation for ${resident.fullName} has no active care exceptions driving escalation.`,
+  ]
+
+  return {
+    residentId,
+    summary: {
+      notesLast7Days: sortedNotes.length,
+      flaggedNotes: sortedNotes.filter((item) => item.flagged).length,
+      familyTouches,
+      openClinicalLoops,
+      lastEntry: sortedNotes[0]?.timestamp ?? "No entries",
+    },
+    aiSignals,
+    notes: sortedNotes,
+  }
+}
+
+export function buildOxnardResidentFaceSheetData(residentId: string): ResidentFaceSheetData {
+  const resident = requireResident(residentId)
+  const clinical = buildOxnardClinicalDashboardData()
+  const incident = buildOxnardIncidentCenterData().incidents.find((item) => item.residentId === residentId)
+  const careTrackerResident = buildOxnardCareTrackerData().residents.find((item) => item.residentId === residentId)
+  const declineWatch = clinical.declineWatch.items.find((item) => item.residentId === residentId)
+
+  const faceSheetOverrides = residentFaceSheetOverrides(residentId)
+  const currentRisks = [
+    `${resident.fallRisk} fall risk`,
+    `${resident.acuityLevel} acuity`,
+    ...(incident ? [incident.incidentType] : []),
+    ...(declineWatch ? [declineWatch.reason] : []),
+  ].slice(0, 4)
+
+  const currentInstructions = [
+    ...faceSheetOverrides.currentInstructions,
+    ...(careTrackerResident?.riskFlags ?? []),
+  ].slice(0, 5)
+
+  return {
+    residentId,
+    residentName: resident.fullName,
+    preferredName: resident.preferredName,
+    room: resident.unitNumber,
+    careLevel: resident.careLevel,
+    status: resident.status,
+    dateOfBirth: resident.dateOfBirth,
+    age: resident.age,
+    gender: resident.gender,
+    moveInDate: resident.moveInDate,
+    primaryPhysician: resident.primaryPhysician,
+    pharmacy: faceSheetOverrides.pharmacy,
+    codeStatus: faceSheetOverrides.codeStatus,
+    dietOrder: resident.dietaryRestrictions.join(", ") || "Regular",
+    payerType: resident.payerType,
+    monthlyRate: resident.monthlyRate,
+    insurancePrimary: resident.insurancePrimary,
+    insuranceSecondary: resident.insuranceSecondary,
+    emergencyContacts: resident.emergencyContacts,
+    diagnoses: resident.diagnoses,
+    allergies: resident.allergies,
+    currentRisks,
+    currentInstructions,
+    equipment: faceSheetOverrides.equipment,
+    medications: {
+      activeCount: resident.medications.filter((medication) => medication.status === "Active").length,
+      prnCount: resident.medications.filter((medication) => medication.status === "PRN").length,
+      keyMeds: resident.medications.slice(0, 4).map((medication) => `${medication.name} ${medication.dosage}`),
+    },
+    recentVitals: {
+      bloodPressure: resident.recentVitals.bloodPressure,
+      heartRate: resident.recentVitals.heartRate,
+      temperature: resident.recentVitals.temperature,
+      oxygenSaturation: resident.recentVitals.oxygenSaturation,
+      weight: resident.recentVitals.weight,
+      recordedAt: resident.recentVitals.recordedAt,
+    },
+    clinicalSummary: faceSheetOverrides.clinicalSummary ?? resident.aiInsights.slice(0, 2).join(" "),
+  }
+}
+
+export function buildOxnardArchivesData(): ArchivesData {
+  const items: ArchiveRecord[] = [
+    archiveRecord(
+      "archive-001",
+      "Dorothy Reynolds",
+      "212-A",
+      "AL",
+      "Transferred",
+      "Transferred to skilled nursing for short-term rehab after mobility decline.",
+      "Mar 9, 2026",
+      "Jul 8, 2025",
+      "Maria Santos MSW",
+      "Coastal Rehab Center",
+      "LTC Insurance",
+      5200,
+      245,
+      "Records packet sent to Coastal Rehab and billing stop date confirmed.",
+      "Two-person transfer needs escalated over the final 10 days, and therapy recommended a SNF step-down before return evaluation.",
+      ["SNF transfer", "Rehab packet sent"],
+      [
+        archiveDocument("archive-001-doc-1", "Discharge summary", "Complete", "Mar 9, 2026"),
+        archiveDocument("archive-001-doc-2", "Medication reconciliation", "Sent", "Mar 9, 2026"),
+        archiveDocument("archive-001-doc-3", "Face sheet handoff", "Sent", "Mar 9, 2026"),
+      ],
+      [
+        archiveTimelineEntry("archive-001-tl-1", "Mar 4, 2026", "Therapy escalation", "PT documented that Dorothy now required two-person transfer support for toileting and bed mobility."),
+        archiveTimelineEntry("archive-001-tl-2", "Mar 7, 2026", "Family accepted rehab transfer", "Family and physician agreed to a skilled nursing rehab step-down before any assisted living return decision."),
+        archiveTimelineEntry("archive-001-tl-3", "Mar 9, 2026", "Archive released", "Discharge packet, med list, and transport summary were all marked complete and archived the same day."),
+      ],
+    ),
+    archiveRecord(
+      "archive-002",
+      "Samuel Price",
+      "MC-09",
+      "MC",
+      "Discharged",
+      "Transitioned to hospice partner after rapid decline and family comfort-care decision.",
+      "Mar 5, 2026",
+      "Nov 14, 2024",
+      "Jennifer Adams RN",
+      "Serenity Hospice Residence",
+      "LTC Insurance",
+      7600,
+      477,
+      "Clinical chart closed; hospice handoff packet acknowledged.",
+      "Samuel's decline accelerated in late February, and the family chose a hospice environment with 24/7 symptom management support.",
+      ["Hospice", "Closed clinical record"],
+      [
+        archiveDocument("archive-002-doc-1", "Hospice transition summary", "Complete", "Mar 5, 2026"),
+        archiveDocument("archive-002-doc-2", "POLST and code-status packet", "Sent", "Mar 5, 2026"),
+        archiveDocument("archive-002-doc-3", "Final MAR extract", "Complete", "Mar 5, 2026"),
+      ],
+      [
+        archiveTimelineEntry("archive-002-tl-1", "Feb 27, 2026", "Goals-of-care review", "Family conference documented the comfort-care pivot and hospice referral request."),
+        archiveTimelineEntry("archive-002-tl-2", "Mar 3, 2026", "Hospice intake approved", "Partner hospice accepted same-week placement after physician certification."),
+        archiveTimelineEntry("archive-002-tl-3", "Mar 5, 2026", "Resident discharged to hospice", "Clinical handoff, med reconciliation, and room turnover authorization were completed before transport."),
+      ],
+    ),
+    archiveRecord(
+      "archive-003",
+      "Irene Morales",
+      "IL-09",
+      "IL",
+      "Discharged",
+      "Returned home after family relocated her closer to adult children in Ventura.",
+      "Mar 1, 2026",
+      "Jan 18, 2025",
+      "Maria Santos MSW",
+      "Family home",
+      "Private Pay",
+      3400,
+      407,
+      "Account closed and final statement delivered to family portal.",
+      "Irene remained functionally stable, and the move was driven by geography rather than care breakdown or clinical decline.",
+      ["Returned home", "Family relocation"],
+      [
+        archiveDocument("archive-003-doc-1", "Resident move-out summary", "Complete", "Mar 1, 2026"),
+        archiveDocument("archive-003-doc-2", "Final statement", "Sent", "Mar 2, 2026"),
+      ],
+      [
+        archiveTimelineEntry("archive-003-tl-1", "Feb 19, 2026", "Move-out notice logged", "Family gave notice after securing a condo near their Ventura home."),
+        archiveTimelineEntry("archive-003-tl-2", "Feb 27, 2026", "Records requested", "Family requested the most recent medication list and physician contact sheet."),
+        archiveTimelineEntry("archive-003-tl-3", "Mar 1, 2026", "Resident discharged home", "Move-out was completed without open clinical or billing follow-up."),
+      ],
+    ),
+    archiveRecord(
+      "archive-004",
+      "Peter Romano",
+      "305-A",
+      "AL",
+      "Hospital Hold",
+      "Long-stay hospital hold opened while return-to-community readiness is still being determined.",
+      "Mar 14, 2026",
+      "May 10, 2025",
+      "Lisa Park RN",
+      "St. John's Regional Medical Center",
+      "Medicare",
+      5800,
+      309,
+      "Hospital-utilization review remains open and return date is still unknown.",
+      "Peter was admitted after CHF exacerbation, and the team is holding his historical chart in an archive-ready state until return planning is finalized.",
+      ["Hospital hold", "Return pending"],
+      [
+        archiveDocument("archive-004-doc-1", "Hospital transfer packet", "Sent", "Mar 14, 2026"),
+        archiveDocument("archive-004-doc-2", "Return readiness checklist", "Pending", "Mar 17, 2026"),
+        archiveDocument("archive-004-doc-3", "Payer authorization notes", "Complete", "Mar 16, 2026"),
+      ],
+      [
+        archiveTimelineEntry("archive-004-tl-1", "Mar 14, 2026", "Transferred to hospital", "EMS transfer completed after overnight shortness of breath and physician escalation."),
+        archiveTimelineEntry("archive-004-tl-2", "Mar 15, 2026", "Hold status opened", "Business office moved Peter into a hospital-hold archive state while his bed status and payer coverage were reviewed."),
+        archiveTimelineEntry("archive-004-tl-3", "Mar 17, 2026", "Return review pending", "Clinical team is still waiting on discharge planning and home oxygen determination."),
+      ],
+    ),
+    archiveRecord(
+      "archive-005",
+      "Gloria Chen",
+      "208-A",
+      "AL",
+      "Deceased",
+      "Resident passed away peacefully with family present after comfort-care transition.",
+      "Feb 22, 2026",
+      "Aug 2, 2024",
+      "Jennifer Adams RN",
+      "Chart closed",
+      "Private Pay",
+      5000,
+      569,
+      "Death certificate packet confirmed; account closure and room turnover are complete.",
+      "Comfort-care measures were already in place, and the family requested immediate closure with memorial information attached to the archived chart.",
+      ["Closed account", "Memorial packet"],
+      [
+        archiveDocument("archive-005-doc-1", "Final nursing summary", "Complete", "Feb 22, 2026"),
+        archiveDocument("archive-005-doc-2", "Death certificate packet", "Sent", "Feb 24, 2026"),
+        archiveDocument("archive-005-doc-3", "Family memorial preference note", "Complete", "Feb 23, 2026"),
+      ],
+      [
+        archiveTimelineEntry("archive-005-tl-1", "Feb 18, 2026", "Comfort-care status documented", "Family and physician finalized comfort measures and memorial preferences."),
+        archiveTimelineEntry("archive-005-tl-2", "Feb 22, 2026", "Resident death recorded", "Time of death, family notifications, and physician note were all closed the same morning."),
+        archiveTimelineEntry("archive-005-tl-3", "Feb 24, 2026", "Archive packet completed", "Clinical closure, certificate packet, and account closeout were transmitted to the family representative."),
+      ],
+    ),
+  ]
+
+  return {
+    summary: {
+      archivedCount: items.length,
+      recentDischarges: items.filter((item) => archiveDateValue(item.archiveDate) >= archiveDateValue("Feb 16, 2026")).length,
+      hospitalHoldCount: items.filter((item) => item.archiveStatus === "Hospital Hold").length,
+      deceasedCount: items.filter((item) => item.archiveStatus === "Deceased").length,
+      documentCount: items.reduce((sum, item) => sum + item.documents.length, 0),
+    },
+    aiSignals: [
+      "Archive access is strongest when discharge packets, billing closure, and family-facing records all close on the same day.",
+      "Peter Romano is the only open hospital-hold archive and should stay visible until return planning is resolved.",
+      "Most recent archive exits were operationally clean, which helps the demo feel like the product supports the full resident lifecycle instead of only the active census.",
+    ],
+    items,
+  }
+}
+
+export function buildOxnardReportsData(): ReportingData {
+  const clinical = buildOxnardClinicalDashboardData()
+  const incidentCenter = buildOxnardIncidentCenterData()
+  const careTracker = buildOxnardCareTrackerData()
+  const careLevelWatch = buildOxnardCareLevelWatchData()
+  const billing = buildOxnardBillingData()
+  const operations = buildOxnardOperationsData()
+  const transitions = buildOxnardTransitionsData()
+  const residents = oxnardSnapshot.residents
+  const staffingReportRows = [
+    { id: "staff-r1", area: "Memory Care", role: "CNA", coverage: "6/8", status: "unresolved", openSince: "Open 3h" },
+    { id: "staff-r2", area: "Memory Care", role: "CNA (Agency)", coverage: "0/2", status: "pending-agency", openSince: "Agency pending 2h" },
+    { id: "staff-r3", area: "AL Wing", role: "RN", coverage: "1/2", status: "unresolved", openSince: "Open 5h" },
+    { id: "staff-r4", area: "Facility", role: "Maintenance Tech", coverage: "1/2", status: "unresolved", openSince: "Review this afternoon" },
+  ]
+  const staffingOpenShifts = 3
+  const staffingOvertimeRiskPct = 8
+
+  const bathingServices = careTracker.residents
+    .flatMap((resident) => resident.services)
+    .filter((service) => /bath|shower/i.test(service.serviceName))
+
+  const laundryServices = careTracker.residents
+    .flatMap((resident) => resident.services)
+    .filter((service) => service.category === "laundry")
+
+  const specialCareResidents = residents.filter(
+    (resident) =>
+      resident.acuityLevel === "High" ||
+      resident.dietaryRestrictions.length > 1 ||
+      resident.fallRisk === "High",
+  )
+
+  const careLevelUnitCounts = {
+    IL: oxnardSnapshot.units.filter((unit) => unit.careLevel === "IL").length,
+    AL: oxnardSnapshot.units.filter((unit) => unit.careLevel === "AL").length,
+    MC: oxnardSnapshot.units.filter((unit) => unit.careLevel === "MC").length,
+  }
+
+  const reports: ReportDefinition[] = [
+    reportDefinition(
+      "report-clinical-alerts",
+      "Unresolved Clinical Alerts",
+      "clinical",
+      "Open incident follow-up queue with owners and due windows.",
+      `${incidentCenter.summary.openIncidents} open incidents`,
+      `${incidentCenter.summary.followUpsDue} follow-ups due today`,
+      "Updated Mar 17, 8:55 AM",
+      ["PDF", "Excel", "CSV"],
+      ["Resident", "Room", "Follow-up", "Owner", "Due"],
+      incidentCenter.focusQueue.slice(0, 5).map((item) =>
+        reportRow(item.id, [item.residentName, item.room, item.title, item.owner, item.dueLabel], item.residentId, item.residentName, item.room),
+      ),
+      incidentCenter.focusQueue.length,
+      { label: "Incident Center", href: "/clinical/incidents" },
+    ),
+    reportDefinition(
+      "report-overdue-assessments",
+      "Overdue Assessments",
+      "clinical",
+      "Assessment queue with overdue, due-today, and upcoming clinical reviews.",
+      `${clinical.assessmentsDue.totalOverdue} overdue`,
+      `${clinical.assessmentsDue.dueToday} due today`,
+      "Updated Mar 17, 8:40 AM",
+      ["PDF", "Excel"],
+      ["Resident", "Room", "Assessment", "Status", "Due"],
+      clinical.assessmentsDue.items.slice(0, 5).map((item) =>
+        reportRow(item.id, [item.residentName, item.room, item.assessmentType, item.status, item.dueDate], item.residentId, item.residentName, item.room),
+      ),
+      clinical.assessmentsDue.items.length,
+      { label: "Assessments", href: "/clinical/assessments" },
+    ),
+    reportDefinition(
+      "report-care-plan-queue",
+      "Care Plan Review Queue",
+      "clinical",
+      "Overdue and pending care-plan updates that still require chart closure.",
+      `${clinical.carePlans.overdueReviews} overdue reviews`,
+      `${clinical.carePlans.pendingUpdates} pending updates`,
+      "Updated Mar 17, 8:30 AM",
+      ["PDF", "Excel"],
+      ["Resident", "Room", "Reason", "Status", "Due"],
+      clinical.carePlans.items.slice(0, 5).map((item) =>
+        reportRow(item.id, [item.residentName, item.room, item.reason, item.status ?? "pending", item.dueDate], item.residentId, item.residentName, item.room),
+      ),
+      clinical.carePlans.items.length,
+      { label: "Care Plans", href: "/clinical/care-plans" },
+    ),
+    reportDefinition(
+      "report-special-care-needs",
+      "Special Care Needs",
+      "clinical",
+      "Residents with higher-acuity support needs, diet precautions, or elevated fall risk.",
+      `${specialCareResidents.length} elevated-need residents`,
+      `${specialCareResidents.filter((resident) => resident.shortCareLevel === "MC").length} in Memory Care`,
+      "Updated Mar 17, 7:50 AM",
+      ["PDF", "CSV"],
+      ["Resident", "Room", "Care level", "Need", "Precaution"],
+      specialCareResidents.slice(0, 5).map((resident) =>
+        reportRow(
+          `special-${resident.id}`,
+          [
+            resident.fullName,
+            resident.unitNumber,
+            resident.shortCareLevel,
+            resident.diagnoses[0] ?? resident.acuityLevel,
+            resident.dietaryRestrictions[0] ?? `${resident.fallRisk} fall risk`,
+          ],
+          resident.id,
+          resident.fullName,
+          resident.unitNumber,
+        ),
+      ),
+      specialCareResidents.length,
+      { label: "Residents", href: "/residents" },
+    ),
+    reportDefinition(
+      "report-incident-trend",
+      "Incident Trend",
+      "clinical",
+      "Seven-day view of incidents opened versus resolved across the building.",
+      `${incidentCenter.summary.resolvedLast7Days} resolved in 7d`,
+      `${incidentCenter.summary.pendingNotifications} notifications still pending`,
+      "Updated Mar 17, 9:05 AM",
+      ["PDF", "CSV"],
+      ["Day", "Opened", "Resolved"],
+      incidentCenter.trend.map((point) => reportRow(point.label, [point.label, `${point.open}`, `${point.resolved}`])),
+      incidentCenter.trend.length,
+      { label: "Incident Center", href: "/clinical/incidents" },
+    ),
+    reportDefinition(
+      "report-census-occupancy",
+      "Census And Occupancy",
+      "operations",
+      "Daily occupancy and census distribution by care level.",
+      `${oxnardSnapshot.census.total}/${oxnardSnapshot.totalUnits} occupied`,
+      `${oxnardSnapshot.totalUnits - oxnardSnapshot.census.total} units open`,
+      "Updated Mar 17, 6:15 AM",
+      ["PDF", "Excel", "CSV"],
+      ["Level", "Occupied", "Capacity", "Occupancy"],
+      [
+        reportRow("census-il", ["IL", `${oxnardSnapshot.census.IL}`, `${careLevelUnitCounts.IL}`, `${percentage(oxnardSnapshot.census.IL, careLevelUnitCounts.IL)}%`]),
+        reportRow("census-al", ["AL", `${oxnardSnapshot.census.AL}`, `${careLevelUnitCounts.AL}`, `${percentage(oxnardSnapshot.census.AL, careLevelUnitCounts.AL)}%`]),
+        reportRow("census-mc", ["MC", `${oxnardSnapshot.census.MC}`, `${careLevelUnitCounts.MC}`, `${percentage(oxnardSnapshot.census.MC, careLevelUnitCounts.MC)}%`]),
+      ],
+      3,
+      { label: "Residents", href: "/residents" },
+    ),
+    reportDefinition(
+      "report-loa-transitions",
+      "LOA And Transition Watch",
+      "operations",
+      "Residents on leave and active cross-functional transition workflows.",
+      `${residents.filter((resident) => resident.status === "LOA").length} residents on LOA`,
+      `${transitions.summary.activeTransitions} active transitions`,
+      "Updated Mar 17, 7:20 AM",
+      ["PDF", "Excel"],
+      ["Resident", "Unit", "Type", "Status", "Date"],
+      transitions.activeTransitions.slice(0, 5).map((transition) =>
+        reportRow(
+          transition.id,
+          [transition.resident, transition.unit, transition.type, transition.status, transition.date],
+          undefined,
+          transition.resident,
+          transition.unit,
+        ),
+      ),
+      transitions.activeTransitions.length,
+      { label: "Transitions", href: "/transitions" },
+    ),
+    reportDefinition(
+      "report-resident-contacts",
+      "Resident Contacts Directory",
+      "operations",
+      "Primary family and emergency contacts across the active Oxnard census.",
+      `${residents.reduce((sum, resident) => sum + resident.emergencyContacts.length, 0)} contacts on file`,
+      `${residents.length} active resident records linked`,
+      "Updated Mar 17, 6:45 AM",
+      ["PDF", "CSV"],
+      ["Resident", "Room", "Primary Contact", "Relation", "Phone"],
+      residents
+        .filter((resident) => resident.emergencyContacts.length > 0)
+        .slice(0, 5)
+        .map((resident) =>
+          reportRow(
+            `contact-${resident.id}`,
+            [
+              resident.fullName,
+              resident.unitNumber,
+              resident.emergencyContacts[0].name,
+              resident.emergencyContacts[0].relation,
+              resident.emergencyContacts[0].phone,
+            ],
+            resident.id,
+            resident.fullName,
+            resident.unitNumber,
+          ),
+        ),
+      residents.length,
+      { label: "Family Profiles", href: "/residents" },
+    ),
+    reportDefinition(
+      "report-bathing-schedule",
+      "Bathing Schedule",
+      "operations",
+      "Scheduled bathing and shower assists with exception visibility for the current day.",
+      `${bathingServices.length} bathing services`,
+      `${bathingServices.filter((service) => service.status !== "completed").length} still incomplete`,
+      "Updated Mar 17, 11:10 AM",
+      ["PDF", "CSV"],
+      ["Resident", "Room", "Service", "Window", "Status"],
+      bathingServices.slice(0, 5).map((service) =>
+        reportRow(service.id, [service.residentName, service.room, service.serviceName, service.windowLabel, service.status], service.residentId, service.residentName, service.room),
+      ),
+      bathingServices.length,
+      { label: "Care Tracker", href: "/clinical/care-tracker" },
+    ),
+    reportDefinition(
+      "report-laundry-schedule",
+      "Laundry Schedule",
+      "operations",
+      "Laundry rounds, pickup exceptions, and unscheduled service capture.",
+      `${laundryServices.length} laundry services`,
+      `${laundryServices.filter((service) => service.isUnscheduled).length} unscheduled pickups`,
+      "Updated Mar 17, 11:15 AM",
+      ["PDF", "CSV"],
+      ["Resident", "Room", "Window", "Status", "Billing"],
+      laundryServices.slice(0, 5).map((service) =>
+        reportRow(
+          service.id,
+          [
+            service.residentName,
+            service.room,
+            service.windowLabel,
+            service.status,
+            service.billableAmount ? `$${service.billableAmount}` : "Routine",
+          ],
+          service.residentId,
+          service.residentName,
+          service.room,
+        ),
+      ),
+      laundryServices.length,
+      { label: "Care Tracker", href: "/clinical/care-tracker" },
+    ),
+    reportDefinition(
+      "report-staffing-estimate",
+      "Staffing Estimate / FTE Watch",
+      "operations",
+      "Coverage gaps, open shifts, and acuity-driven staffing pressure.",
+      `${staffingOpenShifts} open shifts`,
+      `${staffingOvertimeRiskPct}% OT risk`,
+      "Updated Mar 17, 11:05 AM",
+      ["PDF", "Excel"],
+      ["Area", "Role", "Coverage", "Status", "Open Since"],
+      staffingReportRows.map((gap) =>
+        reportRow(gap.id, [gap.area, gap.role, gap.coverage, gap.status, gap.openSince]),
+      ),
+      staffingReportRows.length,
+      { label: "Staffing", href: "/staff" },
+    ),
+    reportDefinition(
+      "report-payer-mix",
+      "Payer Mix",
+      "financial",
+      "Recurring monthly revenue by payer source across the occupied census.",
+      `$${billing.summary.monthlyRevenue.toLocaleString()} MRR`,
+      `${billing.payerMix.length} payer sources`,
+      "Updated Mar 17, 7:30 AM",
+      ["PDF", "Excel", "CSV"],
+      ["Payer", "Residents", "Revenue", "Mix"],
+      billing.payerMix.map((entry) =>
+        reportRow(`payer-${entry.name}`, [entry.name, `${entry.count}`, `$${entry.monthlyRevenue.toLocaleString()}`, `${entry.pct}%`]),
+      ),
+      billing.payerMix.length,
+      { label: "Billing", href: "/billing" },
+    ),
+    reportDefinition(
+      "report-ar-aging",
+      "AR Aging",
+      "financial",
+      "Receivables aging buckets and collections visibility.",
+      `$${billing.summary.outstandingAR.toLocaleString()} outstanding AR`,
+      `${billing.summary.collectionsRate}% collections rate`,
+      "Updated Mar 17, 7:35 AM",
+      ["PDF", "Excel"],
+      ["Bucket", "Amount", "Accounts"],
+      billing.arAging.map((bucket) =>
+        reportRow(`ar-${bucket.label}`, [bucket.label, `$${bucket.amount.toLocaleString()}`, `${bucket.count}`]),
+      ),
+      billing.arAging.length,
+      { label: "Billing", href: "/billing/accounts-receivable" },
+    ),
+    reportDefinition(
+      "report-care-level-watch",
+      "Care Level Change Watch",
+      "financial",
+      "Residents under reassessment review with likely billing or staffing impact.",
+      `${careLevelWatch.summary.activeReviews} residents under review`,
+      `$${careLevelWatch.summary.monthlyRevenueOpportunity.toLocaleString()}/mo possible uplift`,
+      "Updated Mar 17, 8:20 AM",
+      ["PDF", "Excel"],
+      ["Resident", "Room", "Current", "Recommendation", "Impact"],
+      careLevelWatch.items.map((item) =>
+        reportRow(
+          `clw-${item.id}`,
+          [
+            item.residentName,
+            item.room,
+            item.currentCareLevel,
+            item.recommendedCareLevel,
+            `+$${item.monthlyRevenueDelta}/mo · ${item.staffingImpactLabel}`,
+          ],
+          item.residentId,
+          item.residentName,
+          item.room,
+        ),
+      ),
+      careLevelWatch.items.length,
+      { label: "Clinical Assessments", href: "/clinical/assessments" },
+    ),
+    reportDefinition(
+      "report-revenue-risk",
+      "Revenue At Risk",
+      "financial",
+      "Move-in blockers, payer exposure, and service revenue still awaiting action.",
+      `$${(billing.summary.revenueAtRisk + careTracker.summary.revenuePendingReview).toLocaleString()} at risk`,
+      `$${operations.summary.revenueAtRisk.toLocaleString()} from blocked occupancy`,
+      "Updated Mar 17, 11:20 AM",
+      ["PDF", "Excel", "CSV"],
+      ["Source", "Resident", "Unit", "Exposure", "Next step"],
+      [
+        reportRow("risk-1", ["Blocked move-in", "George Sullivan", "204-B", "$5,400/mo", "Close HVAC blocker"], undefined, "George Sullivan", "204-B"),
+        reportRow("risk-2", ["Medicaid reauth", "Donald Washington", "306-A", "$6,200/mo", "Submit renewal before Apr 1"], undefined, "Donald Washington", "306-A"),
+        reportRow("risk-3", ["Pending service review", "Dorothy Campbell", "MC-08", "$35", "Approve unscheduled laundry charge"], "r-007", "Dorothy Campbell", "MC-08"),
+      ],
+      3,
+      { label: "Billing", href: "/billing" },
+    ),
+    reportDefinition(
+      "report-captured-service-revenue",
+      "Captured Service Revenue",
+      "financial",
+      "Unscheduled services already documented as billable support.",
+      `$${careTracker.summary.revenueCaptured.toLocaleString()} captured`,
+      `$${careTracker.summary.revenuePendingReview.toLocaleString()} pending review`,
+      "Updated Mar 17, 11:25 AM",
+      ["PDF", "CSV"],
+      ["Resident", "Room", "Service", "Amount", "Status"],
+      careTracker.revenueSignals.map((signal) =>
+        reportRow(signal.id, [signal.residentName, signal.room, signal.title, `$${signal.amount}`, signal.status], signal.residentId, signal.residentName, signal.room),
+      ),
+      careTracker.revenueSignals.length,
+      { label: "Care Tracker", href: "/clinical/care-tracker" },
+    ),
+  ]
+
+  const categoryCounts = reports.reduce<Record<ReportCategory, number>>(
+    (acc, report) => {
+      acc[report.category] += 1
+      return acc
+    },
+    { clinical: 0, operations: 0, financial: 0 },
+  )
+
+  const categories = [
+    {
+      id: "clinical" as const,
+      label: "Clinical",
+      description: "Alerts, incidents, assessments, and higher-acuity care monitoring.",
+      reportCount: categoryCounts.clinical,
+      href: "/reports/clinical",
+      highlightMetric: `${incidentCenter.summary.followUpsDue} clinical follow-ups due today`,
+    },
+    {
+      id: "operations" as const,
+      label: "Operations",
+      description: "Census, resident services, transition watch, and staffing pressure.",
+      reportCount: categoryCounts.operations,
+      href: "/reports/operations",
+      highlightMetric: `${oxnardSnapshot.census.total}/${oxnardSnapshot.totalUnits} occupied with ${staffingOpenShifts} open shifts`,
+    },
+    {
+      id: "financial" as const,
+      label: "Financial",
+      description: "Payer mix, receivables, revenue risk, and care-linked billing visibility.",
+      reportCount: categoryCounts.financial,
+      href: "/reports/financial",
+      highlightMetric: `$${billing.summary.monthlyRevenue.toLocaleString()} MRR with $${billing.summary.outstandingAR.toLocaleString()} AR`,
+    },
+  ]
+
+  const recentRuns: ReportRun[] = [
+    reportRun("run-1", "report-census-occupancy", "Census And Occupancy", "operations", "Mar 17, 6:18 AM", "PDF", "Ready"),
+    reportRun("run-2", "report-payer-mix", "Payer Mix", "financial", "Mar 17, 7:32 AM", "Excel", "Ready"),
+    reportRun("run-3", "report-overdue-assessments", "Overdue Assessments", "clinical", "Mar 17, 8:42 AM", "PDF", "Ready"),
+    reportRun("run-4", "report-staffing-estimate", "Staffing Estimate / FTE Watch", "operations", "Mar 17, 11:10 AM", "Excel", "Scheduled"),
+    reportRun("run-5", "report-revenue-risk", "Revenue At Risk", "financial", "Mar 17, 11:24 AM", "CSV", "Ready"),
+  ]
+
+  return {
+    operatingDate: OPERATING_DATE,
+    summary: {
+      totalReports: reports.length,
+      recentRuns: recentRuns.length,
+      scheduledExports: recentRuns.filter((run) => run.status === "Scheduled").length,
+      categories: categories.length,
+    },
+    aiSignals: [
+      "The strongest Oxnard report story today combines clinical follow-up debt, staffing pressure, and revenue protection into one shared operating picture.",
+      "Care Tracker and Incident Center now feed directly into report outputs instead of living as isolated module views.",
+    ],
+    categorySignals: {
+      clinical: [
+        `${incidentCenter.summary.followUpsDue} incident follow-ups and ${clinical.assessmentsDue.totalOverdue} overdue assessments are driving the clinical reporting pack.`,
+        "Margaret Thompson, Harold Mitchell, and Robert Garcia are the residents most likely to appear across multiple clinical reports today.",
+      ],
+      operations: [
+        `${oxnardSnapshot.census.total}/${oxnardSnapshot.totalUnits} occupancy and ${staffingOpenShifts} open shifts create the main operations narrative for Oxnard.`,
+        "Service execution reports are now tied to live Care Tracker events rather than static mock schedules.",
+      ],
+      financial: [
+        `$${billing.summary.monthlyRevenue.toLocaleString()} MRR remains stable, but blocked occupancy and payer follow-up still create avoidable exposure.`,
+        "Captured unscheduled services now appear in the reporting layer so billing stories stay connected to daily care execution.",
+      ],
+    },
+    categories,
+    reports,
+    recentRuns,
+    featuredReportIds: ["report-clinical-alerts", "report-census-occupancy", "report-revenue-risk"].map((id) =>
+      reports.find((report) => report.id === id)?.id ?? id,
+    ),
+  }
+}
+
 export function buildOxnardDashboardData(): DashboardData {
   const billing = buildOxnardBillingData()
   const operations = buildOxnardOperationsData()
@@ -2537,14 +3916,594 @@ export function buildOxnardDashboardData(): DashboardData {
   }
 }
 
-export function assertOxnardConsistency(): void {
+export function buildOxnardWorklistData(): WorklistData {
   const admissions = buildOxnardAdmissionsData()
   const billing = buildOxnardBillingData()
+  const careTracker = buildOxnardCareTrackerData()
+  const careLevelWatch = buildOxnardCareLevelWatchData()
+  const operations = buildOxnardOperationsData()
+  const transitions = buildOxnardTransitionsData()
+  const communications = buildOxnardCommunicationsData()
+  const clinical = buildOxnardClinicalDashboardData()
+
+  const georgeProspect = admissions.prospects.find((item) => item.name === "George Sullivan")
+  const catherineProspect = admissions.prospects.find((item) => item.name === "Catherine Moore")
+  const margaretAssessment = clinical.assessmentsDue.items.find((item) => item.residentId === "r-005")
+  const robertAssessment = clinical.assessmentsDue.items.find((item) => item.residentId === "r-004")
+  const margaretCarePlan = clinical.carePlans.items.find((item) => item.residentId === "r-005")
+  const margaretIncident = clinical.incidentFollowUp.items.find((item) => item.residentId === "r-005")
+  const haroldIncident = clinical.incidentFollowUp.items.find((item) => item.residentId === "r-002")
+  const robertOrder = clinical.physicianOrders.items.find((item) => item.residentId === "r-004")
+  const garciaThread = communications.threads.find((item) => item.residentId === "r-004")
+  const dorothyTransferMiss = careTracker.exceptionQueue.find(
+    (item) => item.residentId === "r-007" && item.status === "missed",
+  )
+  const dorothyLaundryReview = careTracker.exceptionQueue.find(
+    (item) => item.residentId === "r-007" && item.revenueStatus === "pending-review",
+  )
+  const blockedWorkOrder = operations.workOrders.find((item) => item.id === "wo-001")
+  const complianceItem = operations.compliance.find((item) => item.id === "comp-001")
+  const bettyTransition = transitions.activeTransitions.find((item) => item.resident === "Betty Anderson")
+  const medicaidAlert = billing.alerts.find((item) => item.id === "ba-003")
+  const margaretCareLevel = careLevelWatch.items.find((item) => item.residentId === "r-005")
+  const haroldCareLevel = careLevelWatch.items.find((item) => item.residentId === "r-002")
+
+  const items = ([
+    {
+      id: "wl-001",
+      title: "Fill two Memory Care CNA gaps for tonight",
+      description: "Evening coverage is still two aides short for the highest-acuity wing and needs same-day staffing action.",
+      type: "staffing",
+      priority: "critical",
+      status: "due-today",
+      department: "Staffing",
+      owner: "Sarah Chen",
+      dueLabel: "Today",
+      link: "/staff",
+      actionLabel: "Lock Coverage",
+      aiHint: "Memory Care is where service slippage and incident risk will compound first tonight.",
+      tags: ["2 open shifts", "Memory Care"],
+      roleViews: ["executive", "clinical", "operations"],
+    },
+    margaretIncident
+      ? {
+          id: "wl-002",
+          title: "Close Margaret Thompson post-fall follow-up",
+          description: `${margaretIncident.incidentType} remains open and still needs PT reassessment plus workflow closure.`,
+          type: "incident",
+          priority: "critical",
+          status: "overdue",
+          department: "Clinical",
+          owner: "Jennifer Adams RN",
+          dueLabel: "Past due",
+          link: "/clinical/incidents",
+          actionLabel: "Open Incident Center",
+          residentId: margaretIncident.residentId,
+          residentName: margaretIncident.residentName,
+          room: margaretIncident.room,
+          aiHint: "This incident should drive care-plan, family communication, and staffing review from one place.",
+          tags: ["Post-fall", "Family notified"],
+          roleViews: ["clinical", "executive"],
+        }
+      : null,
+    margaretAssessment
+      ? {
+          id: "wl-003",
+          title: `Complete ${margaretAssessment.assessmentType}`,
+          description: `Assessment remains ${margaretAssessment.status} after the Mar 17 incident and should be documented today.`,
+          type: "assessment",
+          priority: "high",
+          status: "due-today",
+          department: "Clinical",
+          owner: margaretAssessment.assignedTo ?? "Charge Nurse",
+          dueLabel: margaretAssessment.dueDate,
+          link: "/clinical/assessments",
+          actionLabel: "Open Assessments",
+          residentId: margaretAssessment.residentId,
+          residentName: margaretAssessment.residentName,
+          room: margaretAssessment.room,
+          tags: ["Assessment", margaretAssessment.careLevel ?? "AL"],
+          roleViews: ["clinical", "executive"],
+        }
+      : null,
+    margaretCareLevel
+      ? {
+          id: "wl-003b",
+          title: "Post Thompson care-level addendum to billing",
+          description: margaretCareLevel.nextAction,
+          type: "billing",
+          priority: "high",
+          status: "due-today",
+          department: "Billing",
+          owner: margaretCareLevel.billingOwner,
+          dueLabel: "Before handoff",
+          link: "/billing",
+          actionLabel: "Open Revenue",
+          residentId: margaretCareLevel.residentId,
+          residentName: margaretCareLevel.residentName,
+          room: margaretCareLevel.room,
+          impactText: `$${margaretCareLevel.monthlyRevenueDelta}/mo once posted`,
+          aiHint: "The post-fall support change should hit billing the same day it hits the care plan.",
+          tags: ["Care level", margaretCareLevel.recommendedCareLevel],
+          roleViews: ["billing", "clinical", "executive"],
+        }
+      : null,
+    robertAssessment
+      ? {
+          id: "wl-004",
+          title: `Finish ${robertAssessment.assessmentType}`,
+          description: "Robert Garcia is still on the active hospital-return clock and cannot drift off the board.",
+          type: "assessment",
+          priority: "medium",
+          status: "due-soon",
+          department: "Clinical",
+          owner: robertAssessment.assignedTo ?? "Charge Nurse",
+          dueLabel: robertAssessment.dueDate,
+          link: "/clinical/assessments",
+          actionLabel: "Review Assessment",
+          residentId: robertAssessment.residentId,
+          residentName: robertAssessment.residentName,
+          room: robertAssessment.room,
+          tags: ["Hospital return", robertAssessment.careLevel ?? "AL"],
+          roleViews: ["clinical", "executive"],
+        }
+      : null,
+    margaretCarePlan
+      ? {
+          id: "wl-005",
+          title: "Update Thompson fall-prevention care plan",
+          description: margaretCarePlan.reason,
+          type: "care-plan",
+          priority: "high",
+          status: "overdue",
+          department: "Clinical",
+          owner: "Jennifer Adams RN",
+          dueLabel: margaretCarePlan.dueDate,
+          link: "/clinical/care-plans",
+          actionLabel: "Open Care Plans",
+          residentId: margaretCarePlan.residentId,
+          residentName: margaretCarePlan.residentName,
+          room: margaretCarePlan.room,
+          aiHint: "The care plan should close the loop on the incident before the next shift handoff.",
+          tags: [margaretCarePlan.carePlanType ?? "Care Plan"],
+          roleViews: ["clinical", "executive"],
+        }
+      : null,
+    robertOrder
+      ? {
+          id: "wl-006",
+          title: "Get Garcia physician order signed",
+          description: robertOrder.description,
+          type: "order",
+          priority: "high",
+          status: "due-today",
+          department: "Clinical",
+          owner: "Dr. Sarah Patel",
+          dueLabel: "Today",
+          link: "/clinical/physician-orders",
+          actionLabel: "View Orders",
+          residentId: robertOrder.residentId,
+          residentName: robertOrder.residentName,
+          room: robertOrder.room,
+          tags: ["Pending signature"],
+          roleViews: ["clinical", "executive"],
+        }
+      : null,
+    dorothyTransferMiss
+      ? {
+          id: "wl-006b",
+          title: "Resolve Dorothy Campbell missed transfer assist",
+          description: dorothyTransferMiss.note ?? "A scheduled two-person transfer assist was missed and needs same-day follow-up.",
+          type: "care-service",
+          priority: "high",
+          status: "due-today",
+          department: "Clinical",
+          owner: "MC Lead CNA",
+          dueLabel: "This shift",
+          link: "/clinical/care-tracker",
+          actionLabel: "Open Care Tracker",
+          residentId: dorothyTransferMiss.residentId,
+          residentName: dorothyTransferMiss.residentName,
+          room: dorothyTransferMiss.room,
+          aiHint: "A missed transfer in Memory Care is a stronger risk signal than a normal documentation miss.",
+          tags: ["Missed service", "2-person assist"],
+          roleViews: ["clinical", "executive"],
+        }
+      : null,
+    garciaThread
+      ? {
+          id: "wl-007",
+          title: "Respond to Garcia family medication concern",
+          description: garciaThread.lastMessagePreview,
+          type: "family",
+          priority: "high",
+          status: "awaiting-response",
+          department: "Communications",
+          owner: garciaThread.owner,
+          dueLabel: garciaThread.lastMessageTime,
+          link: "/communications",
+          actionLabel: "Open Thread",
+          residentId: garciaThread.residentId,
+          residentName: garciaThread.residentName,
+          room: garciaThread.room,
+          aiHint: "A response drafted today reduces both satisfaction risk and clinical escalation noise.",
+          tags: ["Family", garciaThread.channel],
+          roleViews: ["executive", "clinical"],
+        }
+      : null,
+    dorothyLaundryReview
+      ? {
+          id: "wl-007b",
+          title: "Review Dorothy Campbell unscheduled laundry charge",
+          description: dorothyLaundryReview.note ?? "An unscheduled service needs billing review before it can be posted.",
+          type: "care-service",
+          priority: "medium",
+          status: "due-today",
+          department: "Billing",
+          owner: "Billing Lead",
+          dueLabel: "Today",
+          link: "/clinical/care-tracker",
+          actionLabel: "Review Service",
+          residentId: dorothyLaundryReview.residentId,
+          residentName: dorothyLaundryReview.residentName,
+          room: dorothyLaundryReview.room,
+          impactText: `$${dorothyLaundryReview.billableAmount ?? 0} pending review`,
+          tags: ["Unscheduled", "Laundry"],
+          roleViews: ["billing", "clinical", "executive"],
+        }
+      : null,
+    blockedWorkOrder
+      ? {
+          id: "wl-008",
+          title: "Escalate 204-B HVAC blocker",
+          description: blockedWorkOrder.nextAction,
+          type: "work-order",
+          priority: "critical",
+          status: "blocked",
+          department: "Operations",
+          owner: blockedWorkOrder.assignee,
+          dueLabel: "Before noon",
+          link: "/property/maintenance",
+          actionLabel: "View Work Orders",
+          residentName: blockedWorkOrder.moveInResident,
+          room: blockedWorkOrder.unit,
+          aiHint: "This is the single clearest occupancy unlock in the building right now.",
+          impactText: "$5,400/mo at risk",
+          tags: [blockedWorkOrder.category, "Move-in blocker"],
+          roleViews: ["operations", "admissions", "executive"],
+        }
+      : null,
+    georgeProspect
+      ? {
+          id: "wl-009",
+          title: "Protect George Sullivan move-in date",
+          description: georgeProspect.nextAction,
+          type: "move-in",
+          priority: "high",
+          status: "blocked",
+          department: "Admissions",
+          owner: georgeProspect.owner,
+          dueLabel: georgeProspect.moveInDate ?? "Mar 19",
+          link: "/referrals",
+          actionLabel: "Open Admissions",
+          residentName: georgeProspect.name,
+          room: georgeProspect.unit ?? undefined,
+          impactText: "$5,400/mo protected",
+          tags: ["Blocked move-in", georgeProspect.source],
+          roleViews: ["admissions", "operations", "executive"],
+        }
+      : null,
+    catherineProspect
+      ? {
+          id: "wl-010",
+          title: "Complete Catherine Moore family orientation",
+          description: catherineProspect.nextAction,
+          type: "move-in",
+          priority: "medium",
+          status: "scheduled",
+          department: "Admissions",
+          owner: catherineProspect.owner,
+          dueLabel: catherineProspect.moveInDate ?? "Mar 22",
+          link: "/referrals",
+          actionLabel: "Review Move-In",
+          residentName: catherineProspect.name,
+          room: catherineProspect.unit ?? undefined,
+          tags: ["Scheduled move-in", catherineProspect.careLevel],
+          roleViews: ["admissions", "executive"],
+        }
+      : null,
+    complianceItem
+      ? {
+          id: "wl-011",
+          title: `Close ${complianceItem.title}`,
+          description: complianceItem.nextAction,
+          type: "compliance",
+          priority: "high",
+          status: "overdue",
+          department: "Compliance",
+          owner: "Sarah Chen",
+          dueLabel: `${complianceItem.daysOverdue}d overdue`,
+          link: "/compliance",
+          actionLabel: "Open Compliance",
+          aiHint: "This item is easy to explain in a survey review and painful to explain if it slips again.",
+          tags: [complianceItem.category, complianceItem.area],
+          roleViews: ["executive", "operations"],
+        }
+      : null,
+    medicaidAlert
+      ? {
+          id: "wl-012",
+          title: "Submit Washington Medicaid reauthorization",
+          description: medicaidAlert.text,
+          type: "billing",
+          priority: "medium",
+          status: "due-soon",
+          department: "Billing",
+          owner: "Billing Lead",
+          dueLabel: "Before Apr 1",
+          link: "/billing",
+          actionLabel: "Open Billing",
+          residentName: medicaidAlert.resident,
+          room: medicaidAlert.unit,
+          impactText: "$6,200/mo exposure",
+          tags: ["Reauthorization"],
+          roleViews: ["billing", "executive"],
+        }
+      : null,
+    haroldCareLevel
+      ? {
+          id: "wl-012b",
+          title: "Lock Harold Mitchell behavior-support staffing plan",
+          description: haroldCareLevel.nextAction,
+          type: "staffing",
+          priority: "high",
+          status: "due-soon",
+          department: "Staffing",
+          owner: haroldCareLevel.staffingOwner,
+          dueLabel: haroldCareLevel.dueDate,
+          link: "/staff",
+          actionLabel: "Open Staffing",
+          residentId: haroldCareLevel.residentId,
+          residentName: haroldCareLevel.residentName,
+          room: haroldCareLevel.room,
+          impactText: haroldCareLevel.staffingImpactLabel,
+          aiHint: "Memory Care coverage should be adjusted before the family-approved addendum reaches billing.",
+          tags: ["Behavior support", haroldCareLevel.recommendedCareLevel],
+          roleViews: ["operations", "clinical", "billing", "executive"],
+        }
+      : null,
+    bettyTransition
+      ? {
+          id: "wl-013",
+          title: "Prep Betty Anderson LOA return",
+          description: bettyTransition.nextAction,
+          type: "transition",
+          priority: "medium",
+          status: "in-progress",
+          department: "Clinical",
+          owner: bettyTransition.owner,
+          dueLabel: bettyTransition.date,
+          link: "/transitions",
+          actionLabel: "View Transition",
+          residentName: bettyTransition.resident,
+          room: bettyTransition.unit,
+          impactText: "$5,000 hold clears on return",
+          tags: ["LOA return", "Medication reconciliation"],
+          roleViews: ["clinical", "billing", "executive"],
+        }
+      : null,
+    haroldIncident
+      ? {
+          id: "wl-014",
+          title: "Schedule Harold Mitchell family conference",
+          description: `${haroldIncident.incidentType} remains open and still needs the requested care conference.`,
+          type: "incident",
+          priority: "medium",
+          status: "due-today",
+          department: "Clinical",
+          owner: "Jennifer Adams RN",
+          dueLabel: "Today",
+          link: "/clinical/incidents",
+          actionLabel: "Open Incident Center",
+          residentId: haroldIncident.residentId,
+          residentName: haroldIncident.residentName,
+          room: haroldIncident.room,
+          tags: ["Memory Care", "Family conference"],
+          roleViews: ["clinical", "executive"],
+        }
+      : null,
+  ] as Array<WorkItem | null>).filter((item): item is WorkItem => item !== null)
+
+  return {
+    summary: {
+      openCount: items.length,
+      criticalCount: items.filter((item) => item.priority === "critical").length,
+      overdueCount: items.filter((item) => item.status === "overdue").length,
+      dueTodayCount: items.filter((item) => item.status === "due-today").length,
+      blockedCount: items.filter((item) => item.status === "blocked").length,
+      awaitingResponseCount: items.filter((item) => item.status === "awaiting-response").length,
+    },
+    aiSignals: [
+      "The queue clusters around three themes today: Thompson post-fall follow-up, the 204-B occupancy blocker, and Garcia family response discipline.",
+      "If the team closes the top five items, Oxnard reduces immediate care risk while protecting both occupancy and reimbursement.",
+    ],
+    items,
+  }
+}
+
+export function buildOxnardDemoStorylinesData(): DemoStorylinesData {
+  const admissions = buildOxnardAdmissionsData()
+  const careTracker = buildOxnardCareTrackerData()
+  const careLevelWatch = buildOxnardCareLevelWatchData()
+  const incidentCenter = buildOxnardIncidentCenterData()
+  const operations = buildOxnardOperationsData()
+
+  const margaretIncident = incidentCenter.incidents.find((item) => item.residentId === "r-005")
+  const margaretCareLevel = careLevelWatch.items.find((item) => item.residentId === "r-005")
+  const dorothyTransferMiss = careTracker.exceptionQueue.find(
+    (item) => item.residentId === "r-007" && item.status === "missed",
+  )
+  const dorothyLaundryReview = careTracker.exceptionQueue.find(
+    (item) => item.residentId === "r-007" && item.revenueStatus === "pending-review",
+  )
+  const georgeProspect = admissions.prospects.find((item) => item.name === "George Sullivan")
+  const georgeWorkOrder = operations.workOrders.find((item) => item.id === "wo-001")
+
+  return {
+    summary:
+      "Use these paths when you want the demo to feel like one connected operating system instead of a page tour.",
+    storylines: [
+      {
+        id: "storyline-thompson-fall-loop",
+        title: "Close the Thompson post-fall loop",
+        summary:
+          "Start with the post-fall signal in 214-B, show the clinical follow-up, then finish the billing addendum that proves Vaolithic connects care and revenue.",
+        category: "Clinical Rescue",
+        tone: "red",
+        focusLabel: "Margaret Thompson · 214-B",
+        impactLabel: `$${(margaretCareLevel?.monthlyRevenueDelta ?? 180).toLocaleString()}/mo add-on`,
+        outcomeLabel: "Closes incident, charting, and billing from one resident story",
+        href: "/clinical/incidents",
+        actionLabel: "Start In Incident Center",
+        tags: ["Post-fall", "Charting", "Care level"],
+        steps: [
+          {
+            id: "storyline-thompson-step-1",
+            title: "Frame the risk on the dashboard",
+            description: "Open the control center and show the live signal that the Mar 17 fall workflow is still open.",
+            href: "/dashboard",
+          },
+          {
+            id: "storyline-thompson-step-2",
+            title: "Drive follow-up in Incidents",
+            description: margaretIncident
+              ? `Review ${margaretIncident.incidentType.toLowerCase()}, notifications, and same-day follow-ups for ${margaretIncident.residentName}.`
+              : "Review the incident, notification status, and same-day follow-up tasks.",
+            href: "/clinical/incidents",
+          },
+          {
+            id: "storyline-thompson-step-3",
+            title: "Show the legal record in Charting",
+            description: "Use the resident timeline to show the note, family contact, and handoff details in one place.",
+            href: "/residents/r-005/charting",
+          },
+          {
+            id: "storyline-thompson-step-4",
+            title: "Finish with the revenue capture",
+            description:
+              "Show that the added support level can reach billing the same day instead of waiting for a separate back-office cleanup.",
+            href: "/billing",
+          },
+        ],
+      },
+      {
+        id: "storyline-dorothy-revenue-recovery",
+        title: "Recover revenue from care execution",
+        summary:
+          "Use Dorothy Campbell's missed transfer assist and unscheduled laundry service to show how point-of-care documentation becomes concrete financial recovery.",
+        category: "Revenue Recovery",
+        tone: "blue",
+        focusLabel: "Dorothy Campbell · MC-08",
+        impactLabel: `$${(dorothyLaundryReview?.billableAmount ?? 35).toLocaleString()} pending review`,
+        outcomeLabel: "Turns service exceptions into captured revenue instead of leakage",
+        href: "/clinical/care-tracker",
+        actionLabel: "Start In Care Tracker",
+        tags: ["Missed service", "Unscheduled care", "Revenue"],
+        steps: [
+          {
+            id: "storyline-dorothy-step-1",
+            title: "Open the AI-triaged worklist",
+            description: "Start from the queue so the missed service feels like an operational priority, not a buried charting detail.",
+            href: "/worklist",
+          },
+          {
+            id: "storyline-dorothy-step-2",
+            title: "Show the missed and unscheduled care",
+            description: dorothyTransferMiss
+              ? dorothyTransferMiss.note ?? "Use Care Tracker to show the missed transfer assist and the shift-level exception context."
+              : "Use Care Tracker to show missed and unscheduled services with real staff-facing exception notes.",
+            href: "/clinical/care-tracker",
+          },
+          {
+            id: "storyline-dorothy-step-3",
+            title: "Review the billing consequence",
+            description:
+              "Move from the service exception into billing so the audience sees how Vaolithic prevents silent revenue leakage.",
+            href: "/billing",
+          },
+          {
+            id: "storyline-dorothy-step-4",
+            title: "Close on the financial proof",
+            description: "Finish on financial reporting to show captured service revenue as an operator-ready metric, not a concept slide.",
+            href: "/reports/financial",
+          },
+        ],
+      },
+      {
+        id: "storyline-george-occupancy-protection",
+        title: "Protect the George Sullivan move-in",
+        summary:
+          "Use the 204-B HVAC blocker to show how Vaolithic connects maintenance readiness, admissions coordination, and monthly occupancy protection.",
+        category: "Occupancy Protection",
+        tone: "amber",
+        focusLabel: "George Sullivan · 204-B",
+        impactLabel: `$${(georgeProspect?.revenue ?? 5400).toLocaleString()}/mo protected`,
+        outcomeLabel: "Links maintenance execution to move-in readiness and revenue",
+        href: "/property/maintenance",
+        actionLabel: "Start In Maintenance",
+        tags: ["Blocked move-in", "HVAC", "Occupancy"],
+        steps: [
+          {
+            id: "storyline-george-step-1",
+            title: "Start with the blocked occupancy signal",
+            description:
+              "Use the dashboard and worklist to show that George Sullivan's Mar 19 move-in is still blocked by 204-B room readiness.",
+            href: "/dashboard",
+          },
+          {
+            id: "storyline-george-step-2",
+            title: "Open the maintenance blocker",
+            description: georgeWorkOrder?.nextAction
+              ? georgeWorkOrder.nextAction
+              : "Show the 204-B HVAC work order and why it is the highest-priority same-day operational blocker.",
+            href: "/property/maintenance",
+          },
+          {
+            id: "storyline-george-step-3",
+            title: "Confirm the admissions side is ready",
+            description: georgeProspect
+              ? `${georgeProspect.name} remains ready for a Mar 19 move-in once the room is released.`
+              : "Use referrals to show that move-in readiness is already staged once the room is released.",
+            href: "/referrals",
+          },
+          {
+            id: "storyline-george-step-4",
+            title: "End on protected revenue",
+            description:
+              "Finish in financial reporting to show that resolving one operational blocker restores occupancy and protects recurring monthly revenue.",
+            href: "/reports/financial",
+          },
+        ],
+      },
+    ],
+  }
+}
+
+export function assertOxnardConsistency(): void {
+  const admissions = buildOxnardAdmissionsData()
+  const archives = buildOxnardArchivesData()
+  const billing = buildOxnardBillingData()
+  const careTracker = buildOxnardCareTrackerData()
+  const careLevelWatch = buildOxnardCareLevelWatchData()
+  const incidentCenter = buildOxnardIncidentCenterData()
   const operations = buildOxnardOperationsData()
   const transitions = buildOxnardTransitionsData()
   const communications = buildOxnardCommunicationsData()
   const clinical = buildOxnardClinicalDashboardData()
   const dashboard = buildOxnardDashboardData()
+  const demoStorylines = buildOxnardDemoStorylinesData()
+  const reports = buildOxnardReportsData()
+  const worklist = buildOxnardWorklistData()
 
   assert(oxnardSnapshot.residents.length === 46, "Oxnard should have 46 occupied residents.")
   assert(oxnardSnapshot.units.length === 50, "Oxnard should have 50 total units.")
@@ -2579,6 +4538,167 @@ export function assertOxnardConsistency(): void {
   clinicalResidentIds.forEach((residentId) =>
     assert(residentIds.has(residentId), `Unknown resident id referenced in clinical data: ${residentId}`),
   )
+
+  careLevelWatch.items.forEach((item) => {
+    assert(residentIds.has(item.residentId), `Unknown resident id referenced in care-level watch: ${item.residentId}`)
+    assert(units.has(item.room), `Unknown room referenced in care-level watch: ${item.room}`)
+  })
+  assert(
+    careLevelWatch.summary.activeReviews === careLevelWatch.items.length,
+    "Care-level watch active review count must match item count.",
+  )
+  assert(
+    careLevelWatch.summary.urgentReviews === careLevelWatch.items.filter((item) => item.status === "urgent").length,
+    "Care-level watch urgent count must match urgent items.",
+  )
+  assert(
+    careLevelWatch.summary.pendingBillingUpdates ===
+      careLevelWatch.items.filter((item) => item.billingState === "pending-update" || item.billingState === "queued").length,
+    "Care-level watch pending billing count must match billing-state items.",
+  )
+  assert(
+    careLevelWatch.summary.monthlyRevenueOpportunity ===
+      careLevelWatch.items.reduce((sum, item) => sum + item.monthlyRevenueDelta, 0),
+    "Care-level watch revenue opportunity must match item deltas.",
+  )
+  assert(
+    careLevelWatch.summary.monthlyRevenuePendingBilling ===
+      careLevelWatch.items.reduce(
+        (sum, item) =>
+          sum + (item.billingState === "pending-update" || item.billingState === "queued" ? item.monthlyRevenueDelta : 0),
+        0,
+      ),
+    "Care-level watch pending billing revenue must match billing-state item deltas.",
+  )
+  assert(
+    careLevelWatch.summary.staffingHoursDeltaWeekly ===
+      careLevelWatch.items.reduce((sum, item) => sum + item.staffingHoursDeltaWeekly, 0),
+    "Care-level watch staffing hours must match item deltas.",
+  )
+  assert(
+    careLevelWatch.items.some((item) => item.residentName === "Margaret Thompson" && item.monthlyRevenueDelta === 180),
+    "Margaret Thompson must remain on the care-level watch with a $180/mo uplift.",
+  )
+  assert(
+    careLevelWatch.items.some((item) => item.residentName === "Harold Mitchell" && item.billingState === "awaiting-approval"),
+    "Harold Mitchell must remain gated on approval before billing posts.",
+  )
+  assert(
+    careLevelWatch.items.some((item) => item.residentName === "Eleanor Vance" && item.billingState === "pending-update"),
+    "Eleanor Vance must remain pending final care-plan posting.",
+  )
+
+  archives.items.forEach((item) => {
+    assert(units.has(item.room), `Unknown room referenced in archive record: ${item.room}`)
+    assert(item.documents.length > 0, `Archive record ${item.id} must keep at least one document.`)
+    assert(item.timeline.length > 0, `Archive record ${item.id} must keep at least one timeline event.`)
+  })
+  assert(
+    archives.summary.archivedCount === archives.items.length,
+    "Archive summary count must match archive item count.",
+  )
+  assert(
+    archives.summary.documentCount === archives.items.reduce((sum, item) => sum + item.documents.length, 0),
+    "Archive document summary must match archived document count.",
+  )
+  assert(
+    archives.summary.hospitalHoldCount === archives.items.filter((item) => item.archiveStatus === "Hospital Hold").length,
+    "Archive hospital-hold summary must match item count.",
+  )
+  assert(
+    archives.summary.deceasedCount === archives.items.filter((item) => item.archiveStatus === "Deceased").length,
+    "Archive deceased summary must match item count.",
+  )
+  assert(
+    archives.items.some((item) => item.residentName === "Peter Romano" && item.archiveStatus === "Hospital Hold"),
+    "Peter Romano must remain the open hospital-hold archive record.",
+  )
+
+  incidentCenter.incidents.forEach((incident) => {
+    assert(residentIds.has(incident.residentId), `Unknown resident id referenced in incident center: ${incident.residentId}`)
+    assert(units.has(incident.room), `Unknown room referenced in incident center: ${incident.room}`)
+  })
+  assert(
+    incidentCenter.summary.openIncidents === incidentCenter.incidents.length,
+    "Incident center open count must equal incident count.",
+  )
+  assert(
+    incidentCenter.summary.criticalIncidents === incidentCenter.incidents.filter((incident) => incident.severity === "critical").length,
+    "Incident center critical count must match critical incidents.",
+  )
+  assert(
+    incidentCenter.summary.pendingNotifications === incidentCenter.incidents.flatMap((incident) => incident.notifications).filter((note) => note.status === "pending").length,
+    "Incident center pending notifications must match pending notification items.",
+  )
+  assert(
+    incidentCenter.summary.followUpsDue === incidentCenter.focusQueue.filter((item) => item.status !== "pending").length,
+    "Incident center due follow-up count must match focus queue.",
+  )
+  assert(
+    clinical.incidentFollowUp.openIncidents === incidentCenter.summary.openIncidents,
+    "Clinical incident count must stay aligned with incident center.",
+  )
+
+  oxnardSnapshot.residents.forEach((resident) => {
+    const charting = buildOxnardResidentChartingData(resident.id)
+    const faceSheet = buildOxnardResidentFaceSheetData(resident.id)
+    assert(charting.residentId === resident.id, `Charting resident id mismatch for ${resident.id}`)
+    assert(faceSheet.residentId === resident.id, `Face sheet resident id mismatch for ${resident.id}`)
+    assert(charting.summary.notesLast7Days === charting.notes.length, `Charting summary note count mismatch for ${resident.id}`)
+    charting.notes.forEach((note) => {
+      assert(note.residentId === resident.id, `Chart note resident mismatch for ${resident.id}`)
+      assert(units.has(note.room), `Unknown room referenced in chart note: ${note.room}`)
+    })
+    assert(faceSheet.room === resident.unitNumber, `Face sheet room mismatch for ${resident.id}`)
+    assert(faceSheet.emergencyContacts.length > 0, `Face sheet should keep at least one contact for ${resident.id}`)
+  })
+
+  assert(reports.summary.totalReports === reports.reports.length, "Reporting summary total must equal report count.")
+  assert(reports.summary.categories === reports.categories.length, "Reporting category summary count must match categories.")
+  reports.reports.forEach((report) => {
+    report.previewRows.forEach((row) => {
+      if (row.residentId) {
+        assert(residentIds.has(row.residentId), `Unknown resident id referenced in report row: ${row.residentId}`)
+      }
+      if (row.residentName) {
+        assert(knownPerson(row.residentName), `Unknown resident/prospect referenced in report row: ${row.residentName}`)
+      }
+      if (row.unit) {
+        assert(units.has(row.unit), `Unknown unit referenced in report row: ${row.unit}`)
+      }
+    })
+  })
+
+  assert(demoStorylines.storylines.length === 3, "Demo storylines should keep three hero paths.")
+  demoStorylines.storylines.forEach((storyline) => {
+    assert(storyline.steps.length >= 3, `Demo storyline ${storyline.id} must have at least three steps.`)
+    assert(storyline.href.startsWith("/"), `Demo storyline ${storyline.id} must link to an app route.`)
+    storyline.steps.forEach((step) => {
+      assert(step.href.startsWith("/"), `Demo storyline step ${step.id} must link to an app route.`)
+    })
+  })
+  assert(
+    demoStorylines.storylines.some(
+      (storyline) => storyline.id === "storyline-thompson-fall-loop" && storyline.focusLabel.includes("Margaret Thompson"),
+    ),
+    "Demo storylines must keep the Margaret Thompson fall loop.",
+  )
+  assert(
+    demoStorylines.storylines.some(
+      (storyline) => storyline.id === "storyline-dorothy-revenue-recovery" && storyline.focusLabel.includes("Dorothy Campbell"),
+    ),
+    "Demo storylines must keep the Dorothy Campbell revenue path.",
+  )
+  assert(
+    demoStorylines.storylines.some(
+      (storyline) =>
+        storyline.id === "storyline-george-occupancy-protection" && storyline.impactLabel.includes("5,400"),
+    ),
+    "Demo storylines must keep the George Sullivan occupancy protection path at $5,400/mo.",
+  )
+  reports.recentRuns.forEach((run) => {
+    assert(reports.reports.some((report) => report.id === run.reportId), `Unknown report referenced in recent run: ${run.reportId}`)
+  })
 
   communications.threads.forEach((thread) => {
     if (thread.residentId) {
@@ -2623,8 +4743,75 @@ export function assertOxnardConsistency(): void {
     assert(units.has(item.room), `Unknown room in dashboard escalations: ${item.room}`)
   })
 
+  careTracker.residents.forEach((resident) => {
+    assert(residentIds.has(resident.residentId), `Unknown resident id referenced in care tracker: ${resident.residentId}`)
+    assert(units.has(resident.room), `Unknown room in care tracker resident card: ${resident.room}`)
+    resident.services.forEach((service) => {
+      assert(residentIds.has(service.residentId), `Unknown resident id referenced in care service: ${service.residentId}`)
+      assert(units.has(service.room), `Unknown room referenced in care service: ${service.room}`)
+    })
+  })
+
+  worklist.items.forEach((item) => {
+    if (item.residentId) {
+      assert(residentIds.has(item.residentId), `Unknown resident id referenced in worklist: ${item.residentId}`)
+    }
+    if (item.residentName) {
+      assert(knownPerson(item.residentName), `Unknown resident/prospect referenced in worklist: ${item.residentName}`)
+    }
+    if (item.room) {
+      assert(units.has(item.room), `Unknown room/unit referenced in worklist: ${item.room}`)
+    }
+  })
+  assert(worklist.summary.openCount === worklist.items.length, "Worklist open count must equal item count.")
+  assert(
+    worklist.summary.overdueCount === worklist.items.filter((item) => item.status === "overdue").length,
+    "Worklist overdue count must match overdue items.",
+  )
+  assert(
+    worklist.summary.blockedCount === worklist.items.filter((item) => item.status === "blocked").length,
+    "Worklist blocked count must match blocked items.",
+  )
+
   const payerRevenue = billing.payerMix.reduce((sum, item) => sum + item.monthlyRevenue, 0)
   assert(payerRevenue === billing.summary.monthlyRevenue, "Payer mix revenue must equal monthly revenue.")
+
+  const careServices = careTracker.residents.flatMap((resident) => resident.services)
+  const scheduledCareServices = careServices.filter((item) => !item.isUnscheduled)
+  assert(
+    careTracker.summary.scheduledServices === scheduledCareServices.length,
+    "Care tracker scheduled services count must match service records.",
+  )
+  assert(
+    careTracker.summary.completedServices === careServices.filter((item) => item.status === "completed").length,
+    "Care tracker completed services count must match service records.",
+  )
+  assert(
+    careTracker.summary.lateServices === careServices.filter((item) => item.status === "late").length,
+    "Care tracker late services count must match service records.",
+  )
+  assert(
+    careTracker.summary.missedServices === careServices.filter((item) => item.status === "missed").length,
+    "Care tracker missed services count must match service records.",
+  )
+  assert(
+    careTracker.summary.partialServices === careServices.filter((item) => item.status === "partial").length,
+    "Care tracker partial services count must match service records.",
+  )
+  assert(
+    careTracker.summary.unscheduledServices === careServices.filter((item) => item.isUnscheduled).length,
+    "Care tracker unscheduled count must match service records.",
+  )
+  assert(
+    careTracker.summary.revenueCaptured ===
+      careServices.reduce((sum, item) => sum + (item.revenueStatus === "captured" ? item.billableAmount ?? 0 : 0), 0),
+    "Care tracker captured revenue must match service records.",
+  )
+  assert(
+    careTracker.summary.revenuePendingReview ===
+      careServices.reduce((sum, item) => sum + (item.revenueStatus === "pending-review" ? item.billableAmount ?? 0 : 0), 0),
+    "Care tracker pending revenue must match service records.",
+  )
 
   const arAgingTotal = billing.arAging.reduce((sum, bucket) => sum + bucket.amount, 0)
   assert(arAgingTotal === billing.summary.outstandingAR, "AR aging must equal outstanding AR.")
@@ -2869,6 +5056,134 @@ function incidentItem(
   return { id, residentId, residentName, room, incidentType, status, daysOpen }
 }
 
+function incidentRecord(
+  id: string,
+  residentId: string,
+  incidentType: string,
+  category: IncidentCategory,
+  severity: IncidentSeverity,
+  status: IncidentStatus,
+  statusLabel: string,
+  occurredAt: string,
+  daysOpen: number,
+  locationLabel: string,
+  summary: string,
+  options: {
+    witnesses: string[]
+    interventions: string[]
+    rootCauseTags: string[]
+    notifications: IncidentNotification[]
+    followUps: IncidentFollowUp[]
+    sourceModule: IncidentSourceModule
+    repeatResident?: boolean
+  },
+): IncidentRecord {
+  const resident = requireResident(residentId)
+  return {
+    id,
+    residentId,
+    residentName: resident.fullName,
+    room: resident.unitNumber,
+    careLevel: resident.shortCareLevel === "MC" ? "MC" : "AL",
+    incidentType,
+    category,
+    severity,
+    status,
+    statusLabel,
+    occurredAt,
+    daysOpen,
+    locationLabel,
+    summary,
+    witnesses: options.witnesses,
+    interventions: options.interventions,
+    rootCauseTags: options.rootCauseTags,
+    notifications: options.notifications,
+    followUps: options.followUps,
+    sourceModule: options.sourceModule,
+    repeatResident: options.repeatResident,
+  }
+}
+
+function incidentNotification(
+  id: string,
+  audience: string,
+  status: IncidentNotification["status"],
+  timeLabel: string,
+): IncidentNotification {
+  return { id, audience, status, timeLabel }
+}
+
+function incidentFollowUpAction(
+  id: string,
+  title: string,
+  owner: string,
+  dueLabel: string,
+  status: IncidentFollowUp["status"],
+): IncidentFollowUp {
+  return { id, title, owner, dueLabel, status }
+}
+
+function careServiceEvent(
+  id: string,
+  residentId: string,
+  serviceName: string,
+  category: CareServiceCategory,
+  windowLabel: string,
+  assignedTo: string,
+  status: CareServiceEvent["status"],
+  options?: {
+    isUnscheduled?: boolean
+    note?: string
+    billableAmount?: number
+    revenueStatus?: CareServiceEvent["revenueStatus"]
+  },
+): CareServiceEvent {
+  const resident = requireResident(residentId)
+  return {
+    id,
+    residentId,
+    residentName: resident.fullName,
+    room: resident.unitNumber,
+    careLevel: resident.shortCareLevel,
+    serviceName,
+    category,
+    windowLabel,
+    assignedTo,
+    status,
+    isUnscheduled: options?.isUnscheduled,
+    note: options?.note,
+    billableAmount: options?.billableAmount,
+    revenueStatus: options?.revenueStatus,
+  }
+}
+
+function careTrackerResident(
+  id: string,
+  residentId: string,
+  riskFlags: string[],
+  services: CareServiceEvent[],
+): CareTrackerResident {
+  const resident = requireResident(residentId)
+  return {
+    id,
+    residentId,
+    residentName: resident.fullName,
+    room: resident.unitNumber,
+    careLevel: resident.shortCareLevel,
+    riskFlags,
+    scheduledCount: services.filter((service) => !service.isUnscheduled).length,
+    completedCount: services.filter((service) => ["completed", "late", "partial"].includes(service.status)).length,
+    exceptionCount: services.filter(
+      (service) =>
+        service.status === "late" ||
+        service.status === "missed" ||
+        service.status === "partial" ||
+        service.revenueStatus === "pending-review",
+    ).length,
+    services,
+  }
+}
+
 function physicianOrder(
   id: string,
   residentId: string,
@@ -2932,6 +5247,66 @@ function carePlan(
   }
 }
 
+function archiveRecord(
+  id: string,
+  residentName: string,
+  room: string,
+  careLevel: ArchiveRecord["careLevel"],
+  archiveStatus: ArchiveRecord["archiveStatus"],
+  archiveReason: string,
+  archiveDate: string,
+  moveInDate: string,
+  archiveOwner: string,
+  dischargeDestination: string,
+  payerType: string,
+  monthlyRate: number,
+  lengthOfStayDays: number,
+  followUpStatus: string,
+  clinicalSummary: string,
+  tags: string[],
+  documents: ArchivedDocumentSummary[],
+  timeline: ArchiveTimeline[],
+): ArchiveRecord {
+  return {
+    id,
+    residentName,
+    room,
+    careLevel,
+    archiveStatus,
+    archiveReason,
+    archiveDate,
+    moveInDate,
+    archiveOwner,
+    dischargeDestination,
+    payerType,
+    monthlyRate,
+    lengthOfStayDays,
+    followUpStatus,
+    clinicalSummary,
+    tags,
+    documents,
+    timeline,
+  }
+}
+
+function archiveDocument(
+  id: string,
+  label: string,
+  status: ArchivedDocumentSummary["status"],
+  updatedAt: string,
+): ArchivedDocumentSummary {
+  return { id, label, status, updatedAt }
+}
+
+function archiveTimelineEntry(
+  id: string,
+  date: string,
+  title: string,
+  detail: string,
+): ArchiveTimeline {
+  return { id, date, title, detail }
+}
+
 function progressNote(
   id: string,
   residentId: string,
@@ -2957,6 +5332,248 @@ function createConditionWatch(
   aiAlert?: string,
 ) {
   return { id, residentId, residentName, room, indicator, trend, lastChecked, aiAlert }
+}
+
+function residentChartNote(
+  id: string,
+  residentId: string,
+  noteType: ResidentChartNote["noteType"],
+  author: string,
+  timestamp: string,
+  summary: string,
+  body: string,
+  options?: {
+    flagged?: boolean
+    linkedModule?: ResidentChartNote["linkedModule"]
+    lateEntry?: ResidentChartNote["lateEntry"]
+    tags?: string[]
+  },
+): ResidentChartNote {
+  const resident = requireResident(residentId)
+  return {
+    id,
+    residentId,
+    residentName: resident.fullName,
+    room: resident.unitNumber,
+    noteType,
+    author,
+    timestamp,
+    summary,
+    body,
+    flagged: options?.flagged,
+    linkedModule: options?.linkedModule,
+    lateEntry: options?.lateEntry,
+    tags: options?.tags ?? [],
+  }
+}
+
+function normalizeChartNoteType(noteType: string): ResidentChartNote["noteType"] {
+  switch (noteType) {
+    case "Incident Note":
+    case "Clinical Note":
+    case "Behavior Note":
+    case "Family Follow-Up":
+    case "Provider Note":
+    case "Care Tracker":
+    case "Admission Follow-Up":
+    case "Late Entry":
+      return noteType
+    default:
+      return "Clinical Note"
+  }
+}
+
+function chartTimestampValue(timestamp: string): number {
+  const normalized = `${timestamp.replace(",", "")} 2026`
+  const parsed = new Date(normalized)
+  return Number.isNaN(parsed.getTime()) ? 0 : parsed.getTime()
+}
+
+function archiveDateValue(value: string): number {
+  const parsed = new Date(value)
+  return Number.isNaN(parsed.getTime()) ? 0 : parsed.getTime()
+}
+
+function familyFollowUpTimestamp(residentId: string, index: number): string {
+  if (residentId === "r-004") return index === 0 ? "Mar 17, 8:10 AM" : "Mar 16, 4:20 PM"
+  if (residentId === "r-005") return "Mar 17, 7:45 AM"
+  if (residentId === "r-002") return "Mar 17, 8:35 AM"
+  return "Mar 17, 9:00 AM"
+}
+
+function providerNoteTimestamp(residentId: string): string {
+  if (residentId === "r-004") return "Mar 17, 8:45 AM"
+  if (residentId === "r-005") return "Mar 17, 8:20 AM"
+  return "Mar 17, 9:20 AM"
+}
+
+function careServiceTimestamp(windowLabel: string): string {
+  return `Mar 17, ${windowLabel}`
+}
+
+function insightTimestamp(index: number): string {
+  return index === 0 ? "Mar 16, 4:15 PM" : "Mar 15, 11:10 AM"
+}
+
+function dedupeChartNotes(notes: ResidentChartNote[]): ResidentChartNote[] {
+  const seen = new Set<string>()
+  return notes.filter((note) => {
+    const key = `${note.noteType}-${note.timestamp}-${note.summary}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
+function residentFaceSheetOverrides(residentId: string): {
+  pharmacy: string
+  codeStatus: string
+  currentInstructions: string[]
+  equipment: string[]
+  clinicalSummary?: string
+} {
+  switch (residentId) {
+    case "r-001":
+      return {
+        pharmacy: "Omnicare of Oxnard",
+        codeStatus: "Full Code",
+        currentInstructions: [
+          "Monitor blood pressure trend against move-in baseline.",
+          "Complete portal onboarding and orient family to updates workflow.",
+          "Finalize initial care plan before Mar 26.",
+        ],
+        equipment: ["Front-wheeled walker"],
+        clinicalSummary:
+          "New assisted living admission with active blood-pressure watch and orientation tasks still closing during the first week in community.",
+      }
+    case "r-002":
+      return {
+        pharmacy: "PharMerica Ventura",
+        codeStatus: "DNR - selective treatment",
+        currentInstructions: [
+          "Use calm redirection before medication escalation during sundowning.",
+          "Keep low-stimulation environment ready for evening reset.",
+          "Confirm family care conference timing before next evening shift.",
+        ],
+        equipment: ["Wander guard", "Low bed", "Hip protector briefs"],
+        clinicalSummary:
+          "Memory care resident with active behavioral escalation workflow and late-entry charting discipline important for same-day incident closure.",
+      }
+    case "r-004":
+      return {
+        pharmacy: "Omnicare of Oxnard",
+        codeStatus: "DNR - selective treatment",
+        currentInstructions: [
+          "Maintain low-sodium and fluid-restriction education during med pass.",
+          "Escalate dyspnea, edema, or oxygen decline the same shift.",
+          "Close family medication explanation today while post-hospital watch remains active.",
+        ],
+        equipment: ["Pulse oximeter", "Daily weight log"],
+        clinicalSummary:
+          "Post-hospital CHF and pneumonia return remains active through Mar 31, with medication clarification and family communication still tied to the chart.",
+      }
+    case "r-005":
+      return {
+        pharmacy: "Omnicare of Oxnard",
+        codeStatus: "DNR - comfort focused",
+        currentInstructions: [
+          "Continue neuro checks and pain reassessment after Mar 17 fall.",
+          "Use two-person transfer assist until PT re-evaluation closes.",
+          "Update fall prevention interventions before evening handoff.",
+        ],
+        equipment: ["Rollator walker", "Bedside fall mat"],
+        clinicalSummary:
+          "High-visibility post-fall resident with PT reassessment, physician co-sign, and care-plan update all still active on Mar 17.",
+      }
+    case "r-007":
+      return {
+        pharmacy: "PharMerica Ventura",
+        codeStatus: "Full Code",
+        currentInstructions: [
+          "Honor two-person transfer assist on every mobility handoff.",
+          "Maintain thickened liquids and meal setup support for dysphagia precautions.",
+          "Review missed transfer variance during the current shift huddle.",
+        ],
+        equipment: ["Tilt wheelchair", "Transfer belt", "Thickened-liquid cart"],
+        clinicalSummary:
+          "Transfer reliability is the main safety issue today after a missed two-person assist created a near-miss care variance.",
+      }
+    case "r-009":
+      return {
+        pharmacy: "Omnicare of Oxnard",
+        codeStatus: "DNR - selective treatment",
+        currentInstructions: [
+          "Prepare room and medication reconciliation before planned LOA return.",
+          "Keep billing hold aligned until resident is back in community.",
+          "Confirm return-readiness inspection before Mar 20.",
+        ],
+        equipment: ["Scale for CHF weight monitoring"],
+        clinicalSummary:
+          "Resident remains on approved LOA with room occupancy preserved and return workflow targeted for Mar 20.",
+      }
+    default:
+      return {
+        pharmacy: residentId.startsWith("r-0") ? "Omnicare of Oxnard" : "Community Pharmacy",
+        codeStatus: "Full Code",
+        currentInstructions: [
+          "Review current support plan at shift start.",
+          "Escalate any change from resident baseline through the clinical queue.",
+        ],
+        equipment: [],
+      }
+  }
+}
+
+function reportRow(
+  id: string,
+  cells: string[],
+  residentId?: string,
+  residentName?: string,
+  unit?: string,
+): ReportPreviewRow {
+  return { id, cells, residentId, residentName, unit }
+}
+
+function reportDefinition(
+  id: string,
+  title: string,
+  category: ReportCategory,
+  description: string,
+  primaryMetric: string,
+  metricDetail: string,
+  cadenceLabel: string,
+  exportFormats: ReportDefinition["exportFormats"],
+  previewColumns: string[],
+  previewRows: ReportPreviewRow[],
+  totalRows: number,
+  linkedModule?: ReportDefinition["linkedModule"],
+): ReportDefinition {
+  return {
+    id,
+    title,
+    category,
+    description,
+    primaryMetric,
+    metricDetail,
+    cadenceLabel,
+    exportFormats,
+    previewColumns,
+    previewRows,
+    totalRows,
+    linkedModule,
+  }
+}
+
+function reportRun(
+  id: string,
+  reportId: string,
+  name: string,
+  category: ReportCategory,
+  generatedAt: string,
+  format: ReportRun["format"],
+  status: ReportRun["status"],
+): ReportRun {
+  return { id, reportId, name, category, generatedAt, format, status }
 }
 
 function transaction(

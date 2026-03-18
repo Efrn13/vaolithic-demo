@@ -15,16 +15,20 @@ import {
   Pill,
   Home,
   FileText,
+  FolderOpen,
   Users,
   Activity,
+  ClipboardList,
 } from "lucide-react"
 
 const tabs = [
   { label: "Overview", href: "overview", icon: LayoutDashboard },
+  { label: "Face Sheet", href: "face-sheet", icon: FileText },
   { label: "Clinical", href: "clinical", icon: Stethoscope },
+  { label: "Charting", href: "charting", icon: ClipboardList },
   { label: "Medications", href: "medications", icon: Pill },
   { label: "Housing", href: "housing", icon: Home },
-  { label: "Documents", href: "documents", icon: FileText },
+  { label: "Documents", href: "documents", icon: FolderOpen },
   { label: "Family", href: "family", icon: Users },
   { label: "Activity", href: "activity", icon: Activity },
 ]

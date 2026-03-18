@@ -1,14 +1,17 @@
 "use client"
 
+import Link from "next/link"
 import {
   AlertTriangle, Sparkles, DollarSign, TrendingUp, Clock,
-  FileText,
+  FileText, ArrowRightLeft, Users, ArrowRight,
 } from "lucide-react"
 import { useCommunity } from "@/providers/community-provider"
 import { getBillingData } from "@/data/billing"
+import { getCareLevelWatchData, type CareLevelReviewStatus } from "@/data/care-level-watch"
 import type { BillingSeverity, TransactionStatus } from "@/data/billing"
 import { PageHeader } from "@/components/shared/page-header"
 import { GlassCard } from "@/components/shared/glass-card"
+import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 
 /* --- Severity dot ------------------------------------------------------- */
@@ -98,10 +101,33 @@ function fmtCurrency(n: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n)
 }
 
+function CareLevelStatusBadge({ status }: { status: CareLevelReviewStatus }) {
+  const styles: Record<CareLevelReviewStatus, string> = {
+    urgent: "bg-red-500/10 text-red-600 dark:text-red-400",
+    ready: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
+    "pending-billing": "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+    monitoring: "bg-[var(--muted)] text-[var(--muted-foreground)]",
+  }
+
+  const labels: Record<CareLevelReviewStatus, string> = {
+    urgent: "Urgent",
+    ready: "Ready",
+    "pending-billing": "Pending Billing",
+    monitoring: "Monitoring",
+  }
+
+  return (
+    <span className={cn("inline-flex items-center rounded-full px-1.5 py-0.5 text-[0.6rem] font-medium", styles[status])}>
+      {labels[status]}
+    </span>
+  )
+}
+
 /* ======================================================================== */
 export default function BillingPage() {
   const { currentCommunity } = useCommunity()
   const data = getBillingData(currentCommunity.id)
+  const careLevelWatch = getCareLevelWatchData(currentCommunity.id)
 
   return (
     <div className="space-y-6 p-6">
@@ -128,6 +154,94 @@ export default function BillingPage() {
           </p>
         </div>
       )}
+
+      {/* ── Care level revenue capture ───────────────────────────── */}
+      <GlassCard className="!p-4 space-y-4">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <ArrowRightLeft className="size-4 text-[var(--muted-foreground)]" />
+              <span className="text-sm font-semibold text-[var(--foreground)]">
+                Care Level Revenue Capture
+              </span>
+            </div>
+            <p className="mt-1 text-sm leading-6 text-[var(--muted-foreground)] max-w-3xl">
+              Assessment changes now show up as concrete billing and staffing deltas,
+              so finance can see which dollars are waiting on chart completion versus
+              which ones are simply waiting to be posted.
+            </p>
+          </div>
+          <Badge variant="secondary" className="w-fit text-xs">
+            {careLevelWatch.summary.pendingBillingUpdates} pending billing touches
+          </Badge>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <StatChip icon={DollarSign} count={fmtCurrency(careLevelWatch.summary.monthlyRevenueOpportunity)} label="monthly opportunity" tone="muted" />
+          <StatChip icon={AlertTriangle} count={fmtCurrency(careLevelWatch.summary.monthlyRevenuePendingBilling)} label="not yet posted" tone="red" />
+          <StatChip icon={Users} count={`${careLevelWatch.summary.staffingHoursDeltaWeekly} hrs`} label="weekly staffing delta" tone="amber" />
+        </div>
+
+        <div className="space-y-2">
+          {careLevelWatch.items.map((item) => (
+            <div key={item.id} className="rounded-xl border border-[var(--border)]/40 bg-[var(--card)]/70 px-3 py-3">
+              <div className="flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                      href={`/residents/${item.residentId}`}
+                      className="text-sm font-medium text-[var(--foreground)] hover:text-[var(--primary)] transition-colors"
+                    >
+                      {item.residentName}
+                    </Link>
+                    <span className="text-xs text-[var(--muted-foreground)]">{item.room}</span>
+                    <CareLevelStatusBadge status={item.status} />
+                  </div>
+                  <p className="mt-1 text-xs text-[var(--muted-foreground)]">
+                    {item.currentCareLevel} to {item.recommendedCareLevel} · {item.assessmentType}
+                  </p>
+                  <p className="mt-2 text-xs leading-5 text-[var(--foreground)]">
+                    {item.reason}
+                  </p>
+                </div>
+                <div className="shrink-0 text-left lg:text-right">
+                  <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+                    +{fmtCurrency(item.monthlyRevenueDelta)}/mo
+                  </p>
+                  <p className="mt-1 text-[0.65rem] text-[var(--muted-foreground)]">
+                    {item.billingStatus}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.7rem]">
+                <span>
+                  <span className="text-[var(--muted-foreground)]">Billing owner </span>
+                  <span className="font-medium text-[var(--foreground)]">{item.billingOwner}</span>
+                </span>
+                <span>
+                  <span className="text-[var(--muted-foreground)]">Clinical owner </span>
+                  <span className="font-medium text-[var(--foreground)]">{item.clinicalOwner}</span>
+                </span>
+                <span>
+                  <span className="text-[var(--muted-foreground)]">Staffing </span>
+                  <span className="font-medium text-[var(--foreground)]">{item.staffingImpactLabel}</span>
+                </span>
+              </div>
+
+              <div className="mt-3 flex items-center justify-between gap-3">
+                <p className="text-xs text-[var(--muted-foreground)]">
+                  {item.nextAction}
+                </p>
+                <Link href="/clinical/assessments" className="inline-flex items-center gap-1 text-xs font-medium text-[var(--primary)] hover:underline">
+                  Open assessments
+                  <ArrowRight className="size-3" />
+                </Link>
+              </div>
+            </div>
+          ))}
+        </div>
+      </GlassCard>
 
       {/* ── Billing alerts ─────────────────────────────────────── */}
       {data.alerts.length > 0 && (

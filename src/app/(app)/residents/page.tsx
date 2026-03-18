@@ -3,6 +3,7 @@
 import { useState, useMemo } from "react"
 import Link from "next/link"
 import { useCommunity } from "@/providers/community-provider"
+import { getArchivesData } from "@/data/archives"
 import { getResidents } from "@/data/residents"
 import { getAllResidentClinicalSignals, type ResidentClinicalSignals } from "@/data/resident-clinical-signals"
 import { PageHeader } from "@/components/shared/page-header"
@@ -20,6 +21,7 @@ import {
   TableCell,
 } from "@/components/ui/table"
 import {
+  Archive,
   Users,
   Search,
   ArrowRight,
@@ -125,6 +127,7 @@ function getStatusDot(status: string): string {
 export default function ResidentsPage() {
   const { currentCommunity } = useCommunity()
   const residents = getResidents(currentCommunity.id)
+  const archives = getArchivesData(currentCommunity.id)
 
   const allSignals = useMemo(
     () => getAllResidentClinicalSignals(currentCommunity.id),
@@ -283,6 +286,12 @@ export default function ResidentsPage() {
             <div className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
             {stats.active} Active of {stats.total} on roster
           </Badge>
+          <Link href="/residents/archives">
+            <Button variant="outline" size="sm">
+              <Archive className="size-3.5 mr-1.5" />
+              {archives.summary.archivedCount} Archived
+            </Button>
+          </Link>
           <Button variant="default" size="sm">
             <UserPlus className="size-3.5 mr-1.5" />
             Add Resident

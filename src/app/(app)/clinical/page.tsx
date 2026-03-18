@@ -7,7 +7,9 @@ import {
   FileEdit, Activity, Building2, TestTubes, Sparkles,
 } from "lucide-react"
 import { useCommunity } from "@/providers/community-provider"
+import { getCareTrackerData } from "@/data/care-tracker"
 import { getClinicalDashboardData } from "@/data/clinical-dashboard"
+import { getIncidentCenterData } from "@/data/incidents"
 import { PageHeader } from "@/components/shared/page-header"
 import { GlassCard } from "@/components/shared/glass-card"
 import { Badge } from "@/components/ui/badge"
@@ -131,6 +133,8 @@ function FooterCTA({ href, label }: { href: string; label: string }) {
 export default function ClinicalPage() {
   const { currentCommunity } = useCommunity()
   const data = getClinicalDashboardData(currentCommunity.id)
+  const careTracker = getCareTrackerData(currentCommunity.id)
+  const incidentCenter = getIncidentCenterData(currentCommunity.id)
 
   const totalDocGaps =
     data.documentationRisk.unsignedOrders +
@@ -162,7 +166,8 @@ export default function ClinicalPage() {
       {/* 2. Clinical Summary Row */}
       <div className="flex flex-wrap gap-2">
         <StatChip icon={AlertTriangle} count={data.assessmentsDue.totalOverdue} label="overdue" tone="red" />
-        <StatChip icon={ShieldAlert} count={data.incidentFollowUp.openIncidents} label="incidents" tone="red" />
+        <StatChip icon={ShieldAlert} count={incidentCenter.summary.openIncidents} label="incidents" tone="red" />
+        <StatChip icon={ArrowRightLeft} count={careTracker.summary.exceptionCount} label="care exceptions" tone="amber" />
         <StatChip icon={FileText} count={data.physicianOrders.pendingSignatures} label="pending signatures" tone="amber" />
         <StatChip icon={FileWarning} count={totalDocGaps} label="doc gaps" tone="amber" />
         <StatChip icon={Eye} count={data.declineWatch.items.length} label="decline watch" tone="amber" />
@@ -218,6 +223,43 @@ export default function ClinicalPage() {
             ))}
           </ul>
           <FooterCTA href="/clinical/assessments" label="View All Assessments" />
+        </GlassCard>
+
+        {/* Card B2: Care Tracker */}
+        <GlassCard className="!p-4 space-y-3">
+          <CardHeader icon={ArrowRightLeft} title="Care Tracker" badgeCount={careTracker.summary.exceptionCount} badgeTone="amber" />
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <MiniStat value={careTracker.summary.completedServices} label="completed" />
+            <MiniStat value={careTracker.summary.exceptionCount} label="exceptions" tone="amber" />
+            <MiniStat value={careTracker.summary.unscheduledServices} label="unscheduled" />
+          </div>
+          <ul className="space-y-2">
+            {careTracker.exceptionQueue.slice(0, 3).map((item) => (
+              <li key={item.id} className="flex items-start gap-2 text-xs">
+                <UrgencyDot
+                  level={
+                    item.status === "missed"
+                      ? "high"
+                      : item.status === "late" || item.status === "partial"
+                        ? "medium"
+                        : "routine"
+                  }
+                />
+                <span className="min-w-0">
+                  <Link href={`/residents/${item.residentId}`} className="font-medium text-[var(--primary)] hover:underline">
+                    {item.residentName}
+                  </Link>
+                  <span className="text-[var(--muted-foreground)]">
+                    {" "}&middot; {item.serviceName} &middot; {item.windowLabel}
+                  </span>
+                  {item.note && (
+                    <span className="block line-clamp-1 text-[var(--muted-foreground)]">{item.note}</span>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <FooterCTA href="/clinical/care-tracker" label="Open Care Tracker" />
         </GlassCard>
 
         {/* Card C: Care Plans */}
@@ -281,40 +323,42 @@ export default function ClinicalPage() {
 
         {/* Card E: Open Incidents */}
         <GlassCard className="!p-4 space-y-3">
-          <CardHeader icon={AlertTriangle} title="Incidents" badgeCount={data.incidentFollowUp.openIncidents} badgeTone="red" />
-          {data.incidentFollowUp.items.length > 0 ? (
+          <CardHeader icon={AlertTriangle} title="Incidents" badgeCount={incidentCenter.summary.openIncidents} badgeTone="red" />
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <MiniStat value={incidentCenter.summary.criticalIncidents} label="critical" tone="red" />
+            <MiniStat value={incidentCenter.summary.followUpsDue} label="follow-ups" tone="amber" />
+            <MiniStat value={incidentCenter.summary.pendingNotifications} label="pending notices" />
+          </div>
+          {incidentCenter.incidents.length > 0 ? (
             <ul className="space-y-2.5">
-              {data.incidentFollowUp.items.map((item) => (
+              {incidentCenter.incidents.slice(0, 3).map((item) => (
                 <li key={item.id} className="space-y-0.5 text-xs">
                   <div className="flex items-center gap-2">
-                    {item.residentId ? (
-                      <Link href={`/residents/${item.residentId}`} className="font-medium text-[var(--primary)] hover:underline">
-                        {item.residentName}
-                      </Link>
-                    ) : (
-                      <span className="font-medium text-[var(--foreground)]">{item.residentName}</span>
-                    )}
+                    <Link href={`/residents/${item.residentId}`} className="font-medium text-[var(--primary)] hover:underline">
+                      {item.residentName}
+                    </Link>
                     <span className="text-[var(--muted-foreground)]">&middot; {item.incidentType}</span>
                     <span
                       className={cn(
                         "ml-auto inline-flex h-4 items-center rounded-full px-1.5 text-[0.6rem] font-semibold tabular-nums",
-                        item.daysOpen === 0
+                        item.severity === "critical"
                           ? "bg-red-500/15 text-red-600 dark:text-red-400"
-                          : item.daysOpen <= 3
+                          : item.severity === "high"
                             ? "bg-amber-400/15 text-amber-600 dark:text-amber-400"
                             : "bg-[var(--muted)]/60 text-[var(--muted-foreground)]"
                       )}
                     >
-                      {item.daysOpen}d
+                      {item.severity}
                     </span>
                   </div>
-                  <p className="text-[var(--muted-foreground)] line-clamp-1">{item.status}</p>
+                  <p className="text-[var(--muted-foreground)] line-clamp-1">{item.statusLabel}</p>
                 </li>
               ))}
             </ul>
           ) : (
             <p className="text-xs text-[var(--muted-foreground)]">No open incidents.</p>
           )}
+          <FooterCTA href="/clinical/incidents" label="Open Incident Center" />
         </GlassCard>
 
         {/* Card F: Documentation Risk */}

@@ -6,9 +6,11 @@ import {
   ArrowRight, TrendingUp, Activity, Clock,
 } from "lucide-react"
 import { useCommunity } from "@/providers/community-provider"
+import { getCareLevelWatchData, type CareLevelReviewStatus } from "@/data/care-level-watch"
 import { getStaffingData } from "@/data/staffing"
 import { PageHeader } from "@/components/shared/page-header"
 import { GlassCard } from "@/components/shared/glass-card"
+import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 
 /* --- Severity dot ------------------------------------------------------- */
@@ -134,6 +136,28 @@ function AgePill({ label }: { label: string }) {
   )
 }
 
+function CareLevelStatusBadge({ status }: { status: CareLevelReviewStatus }) {
+  const styles: Record<CareLevelReviewStatus, string> = {
+    urgent: "bg-red-500/10 text-red-600 dark:text-red-400",
+    ready: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
+    "pending-billing": "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+    monitoring: "bg-[var(--muted)] text-[var(--muted-foreground)]",
+  }
+
+  const labels: Record<CareLevelReviewStatus, string> = {
+    urgent: "Urgent",
+    ready: "Ready",
+    "pending-billing": "Billing Queue",
+    monitoring: "Monitoring",
+  }
+
+  return (
+    <span className={cn("inline-flex items-center rounded-full px-1.5 py-0.5 text-[0.6rem] font-medium", styles[status])}>
+      {labels[status]}
+    </span>
+  )
+}
+
 /* --- Overtime bar -------------------------------------------------------- */
 function OvertimeBar({ hoursWorked, hoursLimit, riskLevel }: {
   hoursWorked: number; hoursLimit: number; riskLevel: string
@@ -154,6 +178,7 @@ function OvertimeBar({ hoursWorked, hoursLimit, riskLevel }: {
 export default function StaffDashboardPage() {
   const { currentCommunity } = useCommunity()
   const data = getStaffingData(currentCommunity.id)
+  const careLevelWatch = getCareLevelWatchData(currentCommunity.id)
 
   return (
     <div className="space-y-6 p-6">
@@ -178,6 +203,86 @@ export default function StaffDashboardPage() {
           </p>
         </div>
       )}
+
+      {/* 3b. Assessment-driven staffing changes */}
+      <GlassCard className="!p-4 space-y-4">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <ArrowRightLeft className="size-4 text-[var(--muted-foreground)]" />
+              <span className="text-sm font-semibold text-[var(--foreground)]">
+                Assessment-Driven Coverage Changes
+              </span>
+            </div>
+            <p className="mt-1 text-sm leading-6 text-[var(--muted-foreground)] max-w-3xl">
+              When care levels shift, staffing gets hit first. This section turns
+              reassessment outcomes into concrete support-hour and shift-planning changes.
+            </p>
+          </div>
+          <Badge variant="secondary" className="w-fit text-xs">
+            {careLevelWatch.summary.staffingHoursDeltaWeekly} hrs/wk added demand
+          </Badge>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <StatChip icon={AlertTriangle} count={careLevelWatch.summary.urgentReviews} label="urgent reviews" tone="red" />
+          <StatChip icon={Users} count={`${careLevelWatch.summary.staffingHoursDeltaWeekly} hrs`} label="weekly delta" tone="amber" />
+          <StatChip icon={TrendingUp} count={`$${careLevelWatch.summary.staffingCostDeltaMonthly}`} label="monthly labor impact" tone="amber" />
+        </div>
+
+        <div className="space-y-2">
+          {careLevelWatch.items.map((item) => (
+            <div key={item.id} className="rounded-xl border border-[var(--border)]/40 bg-[var(--card)]/70 px-3 py-3">
+              <div className="flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-medium text-[var(--foreground)]">
+                      {item.residentName}
+                    </span>
+                    <span className="text-xs text-[var(--muted-foreground)]">
+                      {item.room}
+                    </span>
+                    <CareLevelStatusBadge status={item.status} />
+                  </div>
+                  <p className="mt-1 text-xs text-[var(--muted-foreground)]">
+                    {item.currentCareLevel} to {item.recommendedCareLevel}
+                  </p>
+                  <p className="mt-2 text-xs leading-5 text-[var(--foreground)]">
+                    {item.staffingImpactLabel}
+                  </p>
+                </div>
+                <div className="shrink-0 text-left lg:text-right">
+                  <p className="text-sm font-semibold text-[var(--foreground)]">
+                    +{item.staffingHoursDeltaWeekly} hrs/wk
+                  </p>
+                  <p className="mt-1 text-[0.65rem] text-[var(--muted-foreground)]">
+                    ${item.staffingCostDeltaMonthly}/mo labor cost
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.7rem]">
+                <span>
+                  <span className="text-[var(--muted-foreground)]">Staffing owner </span>
+                  <span className="font-medium text-[var(--foreground)]">{item.staffingOwner}</span>
+                </span>
+                <span>
+                  <span className="text-[var(--muted-foreground)]">Clinical owner </span>
+                  <span className="font-medium text-[var(--foreground)]">{item.clinicalOwner}</span>
+                </span>
+                <span>
+                  <span className="text-[var(--muted-foreground)]">Approval </span>
+                  <span className="font-medium text-[var(--foreground)]">{item.approvalStatus}</span>
+                </span>
+              </div>
+
+              <p className="mt-3 text-xs text-[var(--muted-foreground)]">
+                {item.nextAction}
+              </p>
+            </div>
+          ))}
+        </div>
+      </GlassCard>
 
       {/* 4. Coverage Gaps */}
       <GlassCard className="!p-4 space-y-3">

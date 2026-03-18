@@ -8,36 +8,47 @@ import { PageHeader } from "@/components/shared/page-header"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "lucide-react"
+import { cn } from "@/lib/utils"
 import { AIOperatingBrief } from "./sections/ai-operating-brief"
 import { AINextActions } from "./sections/ai-next-actions"
 import { PriorityActionRow } from "./sections/priority-action-row"
 import { OperationalControlRow } from "./sections/operational-control-row"
 import { SecondaryContextRow } from "./sections/secondary-context-row"
 
-export function EDHome() {
+interface EDHomeProps {
+  showHeader?: boolean
+}
+
+export function EDHome({ showHeader = true }: EDHomeProps) {
   const { currentCommunity } = useCommunity()
   const { currentUser } = useRole()
   const data = getDashboardData(currentCommunity.id)
   const [showBrief, setShowBrief] = useState(true)
 
   return (
-    <div className="space-y-6 p-6 sm:p-8 animate-page-in">
-      {/* Header */}
-      <PageHeader
-        title="Home"
-        description={`${currentCommunity.name}`}
-      >
-        <div className="flex items-center gap-2">
-          <Badge variant="secondary" className="gap-1.5 py-1 bg-[var(--secondary)] rounded-full">
-            <div className="size-1.5 rounded-full bg-[var(--primary)] animate-pulse" />
-            Live
-          </Badge>
-          <Button variant="outline" size="sm" className="rounded-xl border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
-            <Calendar className="size-3.5 mr-1.5" />
-            Today
-          </Button>
-        </div>
-      </PageHeader>
+    <div
+      className={cn(
+        "space-y-6 animate-page-in",
+        showHeader ? "p-6 sm:p-8" : "px-6 pb-6 sm:px-8 sm:pb-8"
+      )}
+    >
+      {showHeader && (
+        <PageHeader
+          title="Home"
+          description={`${currentCommunity.name}`}
+        >
+          <div className="flex items-center gap-2">
+            <Badge variant="secondary" className="gap-1.5 py-1 bg-[var(--secondary)] rounded-full">
+              <div className="size-1.5 rounded-full bg-[var(--primary)] animate-pulse" />
+              Live
+            </Badge>
+            <Button variant="outline" size="sm" className="rounded-xl border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
+              <Calendar className="size-3.5 mr-1.5" />
+              Today
+            </Button>
+          </div>
+        </PageHeader>
+      )}
 
       {/* 1. AI Operating Brief */}
       {showBrief && data.operatingBrief && (
