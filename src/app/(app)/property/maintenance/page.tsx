@@ -1,13 +1,13 @@
 "use client"
 
 import { useCommunity } from "@/providers/community-provider"
+import { getOperationsData } from "@/data/operations"
+import type { WorkOrderPriority, WorkOrderStatus } from "@/data/operations"
 import { PageHeader } from "@/components/shared/page-header"
 import { StatCard } from "@/components/shared/stat-card"
 import { GlassCard } from "@/components/shared/glass-card"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import {
-  Plus,
   Wrench,
   Clock,
   AlertTriangle,
@@ -15,72 +15,59 @@ import {
   ChevronRight,
 } from "lucide-react"
 
-type Priority = "Urgent" | "High" | "Medium" | "Low"
-type WorkOrderStatus = "Open" | "In Progress" | "Completed" | "On Hold"
-
-interface WorkOrder {
-  id: string
-  workOrderNum: string
-  unit: string
-  category: string
-  description: string
-  priority: Priority
-  assignedTo: string
-  status: WorkOrderStatus
-  createdDate: string
+const priorityLabel: Record<WorkOrderPriority, string> = {
+  critical: "Urgent",
+  high: "High",
+  medium: "Medium",
+  low: "Low",
 }
 
-const mockWorkOrders: WorkOrder[] = [
-  { id: "1", workOrderNum: "WO-2026-041", unit: "A-103", category: "Plumbing", description: "Leaking faucet in bathroom sink", priority: "High", assignedTo: "Mike Rodriguez", status: "In Progress", createdDate: "Mar 10, 2026" },
-  { id: "2", workOrderNum: "WO-2026-040", unit: "B-204", category: "HVAC", description: "AC unit not cooling properly", priority: "Urgent", assignedTo: "Carlos Gutierrez", status: "Open", createdDate: "Mar 11, 2026" },
-  { id: "3", workOrderNum: "WO-2026-039", unit: "C-308", category: "Electrical", description: "Overhead light flickering in bedroom", priority: "Medium", assignedTo: "Tony Stark", status: "In Progress", createdDate: "Mar 9, 2026" },
-  { id: "4", workOrderNum: "WO-2026-038", unit: "A-204", category: "General", description: "Closet door off track", priority: "Low", assignedTo: "James Wilson", status: "Open", createdDate: "Mar 8, 2026" },
-  { id: "5", workOrderNum: "WO-2026-037", unit: "B-101", category: "Painting", description: "Scuff marks and touch-up needed on hallway walls", priority: "Low", assignedTo: "Maria Santos", status: "On Hold", createdDate: "Mar 7, 2026" },
-  { id: "6", workOrderNum: "WO-2026-036", unit: "C-102", category: "Appliance", description: "Refrigerator making unusual noise", priority: "Medium", assignedTo: "Mike Rodriguez", status: "Open", createdDate: "Mar 6, 2026" },
-  { id: "7", workOrderNum: "WO-2026-035", unit: "A-101", category: "Plumbing", description: "Slow drain in kitchen sink", priority: "Medium", assignedTo: "Carlos Gutierrez", status: "Completed", createdDate: "Mar 5, 2026" },
-  { id: "8", workOrderNum: "WO-2026-034", unit: "B-203", category: "HVAC", description: "Thermostat not responding to adjustments", priority: "High", assignedTo: "Tony Stark", status: "In Progress", createdDate: "Mar 4, 2026" },
-]
+const priorityColor: Record<WorkOrderPriority, string> = {
+  critical: "bg-red-500/10 text-red-600",
+  high: "bg-amber-500/10 text-amber-600",
+  medium: "bg-blue-500/10 text-blue-600",
+  low: "bg-[var(--muted)]/60 text-[var(--muted-foreground)]",
+}
 
-const priorityColor: Record<Priority, string> = {
-  Urgent: "bg-red-500/10 text-red-600",
-  High: "bg-amber-500/10 text-amber-600",
-  Medium: "bg-[#76FB91]/10 text-[#76FB91]",
-  Low: "bg-muted text-muted-foreground",
+const statusLabel: Record<WorkOrderStatus, string> = {
+  open: "Open",
+  "in-progress": "In Progress",
+  "waiting-parts": "Waiting Parts",
+  "waiting-vendor": "Waiting Vendor",
+  completed: "Completed",
 }
 
 const statusColor: Record<WorkOrderStatus, string> = {
-  Open: "bg-[#76FB91]/10 text-[#76FB91]",
-  "In Progress": "bg-amber-500/10 text-amber-600",
-  Completed: "bg-emerald-500/10 text-emerald-600",
-  "On Hold": "bg-muted text-muted-foreground",
+  open: "bg-red-500/10 text-red-600",
+  "in-progress": "bg-amber-500/10 text-amber-600",
+  "waiting-parts": "bg-blue-500/10 text-blue-600",
+  "waiting-vendor": "bg-blue-500/10 text-blue-600",
+  completed: "bg-emerald-500/10 text-emerald-600",
 }
 
 export default function MaintenancePage() {
   const { currentCommunity } = useCommunity()
+  const data = getOperationsData(currentCommunity.id)
+  const workOrders = data.workOrders
 
-  const openCount = mockWorkOrders.filter((wo) => wo.status === "Open").length
-  const inProgressCount = mockWorkOrders.filter((wo) => wo.status === "In Progress").length
-  const overdueCount = 3
+  const openCount = workOrders.filter((wo) => wo.status === "open").length
+  const inProgressCount = workOrders.filter((wo) => wo.status === "in-progress").length
+  const waitingCount = workOrders.filter((wo) => wo.status === "waiting-parts" || wo.status === "waiting-vendor").length
 
   return (
     <div className="space-y-6 p-6">
       {/* Header */}
       <PageHeader
         title="Maintenance"
-        description={`Work orders and service requests for ${currentCommunity.name}`}
-      >
-        <Button size="sm">
-          <Plus className="size-3.5 mr-1.5" />
-          New Work Order
-        </Button>
-      </PageHeader>
+        description={`Work orders for ${currentCommunity.name}`}
+      />
 
       {/* KPI Stats Row */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           title="Open Orders"
           value={openCount}
-          subtitle={`${mockWorkOrders.length} total active`}
+          subtitle={`${workOrders.length} total active`}
           icon={<Wrench className="size-5" />}
         />
         <StatCard
@@ -91,16 +78,15 @@ export default function MaintenancePage() {
         />
         <StatCard
           title="Avg Resolution"
-          value="2.4 days"
+          value={`${data.summary.avgResolutionDays}d`}
           subtitle="Last 30 days"
           trend={{ value: -12, label: "faster than avg" }}
           icon={<CheckCircle2 className="size-5" />}
         />
         <StatCard
-          title="Overdue"
-          value={overdueCount}
-          subtitle="Past SLA deadline"
-          trend={{ value: 5, label: "vs last week" }}
+          title="Waiting"
+          value={waitingCount}
+          subtitle="Parts or vendor"
           icon={<AlertTriangle className="size-5" />}
         />
       </div>
@@ -111,25 +97,25 @@ export default function MaintenancePage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border/50">
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Work Order #</th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Unit</th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">ID</th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Unit / Area</th>
                 <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Category</th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Description</th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Issue</th>
                 <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Priority</th>
                 <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Assigned To</th>
                 <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Status</th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Created</th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Days Open</th>
                 <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-muted-foreground"></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/30">
-              {mockWorkOrders.map((wo) => (
+              {workOrders.map((wo) => (
                 <tr
                   key={wo.id}
                   className="transition-colors hover:bg-muted/50 cursor-pointer"
                 >
                   <td className="px-4 py-3 font-medium text-foreground font-mono text-xs">
-                    {wo.workOrderNum}
+                    {wo.id.toUpperCase()}
                   </td>
                   <td className="px-4 py-3 text-foreground text-xs font-mono">
                     {wo.unit}
@@ -140,27 +126,32 @@ export default function MaintenancePage() {
                     </Badge>
                   </td>
                   <td className="px-4 py-3 text-muted-foreground text-xs max-w-[240px] truncate">
-                    {wo.description}
+                    {wo.issue}
+                    {wo.blocksMoveIn && (
+                      <span className="ml-1.5 text-red-600 dark:text-red-400 font-medium">
+                        (blocks move-in)
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     <span
                       className={`inline-flex items-center rounded-full px-2 py-0.5 text-[0.65rem] font-medium ${priorityColor[wo.priority]}`}
                     >
-                      {wo.priority}
+                      {priorityLabel[wo.priority]}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-foreground text-xs">
-                    {wo.assignedTo}
+                    {wo.assignee}
                   </td>
                   <td className="px-4 py-3">
                     <span
                       className={`inline-flex items-center rounded-full px-2 py-0.5 text-[0.65rem] font-medium ${statusColor[wo.status]}`}
                     >
-                      {wo.status}
+                      {statusLabel[wo.status]}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground text-xs whitespace-nowrap">
-                    {wo.createdDate}
+                  <td className="px-4 py-3 text-muted-foreground text-xs whitespace-nowrap tabular-nums">
+                    {wo.daysPending}d
                   </td>
                   <td className="px-4 py-3 text-right">
                     <ChevronRight className="size-3.5 text-muted-foreground/50" />
@@ -172,15 +163,15 @@ export default function MaintenancePage() {
         </div>
         {/* Footer summary */}
         <div className="border-t border-border/50 px-4 py-3 flex items-center justify-between text-xs text-muted-foreground">
-          <span>{mockWorkOrders.length} work orders</span>
+          <span>{workOrders.length} work orders</span>
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-1">
               <div className="size-1.5 rounded-full bg-red-500" />
-              {mockWorkOrders.filter((wo) => wo.priority === "Urgent").length} urgent
+              {workOrders.filter((wo) => wo.priority === "critical").length} critical
             </span>
             <span className="flex items-center gap-1">
               <div className="size-1.5 rounded-full bg-amber-500" />
-              {mockWorkOrders.filter((wo) => wo.priority === "High").length} high
+              {workOrders.filter((wo) => wo.priority === "high").length} high
             </span>
           </div>
         </div>

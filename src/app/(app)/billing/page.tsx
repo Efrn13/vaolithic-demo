@@ -1,202 +1,274 @@
 "use client"
 
-import { useCommunity } from "@/providers/community-provider"
-import { PageHeader } from "@/components/shared/page-header"
-import { StatCard } from "@/components/shared/stat-card"
-import { GlassCard } from "@/components/shared/glass-card"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import {
-  DollarSign,
-  TrendingUp,
-  Clock,
+  AlertTriangle, Sparkles, DollarSign, TrendingUp, Clock,
   FileText,
-  ArrowRight,
 } from "lucide-react"
+import { useCommunity } from "@/providers/community-provider"
+import { getBillingData } from "@/data/billing"
+import type { BillingSeverity, TransactionStatus } from "@/data/billing"
+import { PageHeader } from "@/components/shared/page-header"
+import { GlassCard } from "@/components/shared/glass-card"
+import { cn } from "@/lib/utils"
 
-/* ── Mock Data ────────────────────────────────────────────── */
+/* --- Severity dot ------------------------------------------------------- */
+function SeverityDot({ level }: { level: BillingSeverity }) {
+  const bg =
+    level === "critical" ? "bg-red-500"
+      : level === "high" ? "bg-amber-400"
+        : "bg-blue-400"
+  return <span className={cn("mt-[5px] inline-block size-1.5 shrink-0 rounded-full", bg)} />
+}
 
-const payerMix = [
-  { name: "Private Pay", pct: 42, color: "#76FB91" },
-  { name: "Medicare", pct: 28, color: "#5CE07A" },
-  { name: "Medicaid", pct: 18, color: "#f59e0b" },
-  { name: "LTC Insurance", pct: 12, color: "#A8FDB8" },
-]
+/* --- Stat chip ---------------------------------------------------------- */
+function StatChip({
+  icon: Icon,
+  count,
+  label,
+  tone,
+}: {
+  icon: React.ElementType
+  count: number | string
+  label: string
+  tone: "red" | "amber" | "muted"
+}) {
+  const countColor =
+    tone === "red" && count !== 0
+      ? "text-red-600 dark:text-red-400"
+      : tone === "amber" && count !== 0
+        ? "text-amber-600 dark:text-amber-400"
+        : "text-[var(--muted-foreground)]"
 
-const collectionsTrend = [
-  { month: "Aug 2024", billed: 1_285_400, collected: 1_221_130, rate: 95.0 },
-  { month: "Sep 2024", billed: 1_310_200, collected: 1_257_792, rate: 96.0 },
-  { month: "Oct 2024", billed: 1_298_750, collected: 1_246_800, rate: 96.0 },
-  { month: "Nov 2024", billed: 1_342_600, collected: 1_295_108, rate: 96.5 },
-  { month: "Dec 2024", billed: 1_356_800, collected: 1_316_096, rate: 97.0 },
-  { month: "Jan 2025", billed: 1_384_200, collected: 1_342_674, rate: 97.0 },
-]
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)]/60 px-2.5 py-1 text-[0.7rem] leading-none">
+      <Icon className="size-3 text-[var(--muted-foreground)]" />
+      <span className={cn("font-semibold tabular-nums", countColor)}>{count}</span>
+      <span className="text-[var(--muted-foreground)]">{label}</span>
+    </span>
+  )
+}
 
-const recentTransactions = [
-  { id: 1, resident: "Margaret Johnson", amount: 6_850, type: "Monthly Rent", date: "Jan 2, 2025", status: "Paid" },
-  { id: 2, resident: "Robert Williams", amount: 4_200, type: "Medicare Claim", date: "Jan 2, 2025", status: "Pending" },
-  { id: 3, resident: "Eleanor Davis", amount: 7_500, type: "Monthly Rent", date: "Jan 1, 2025", status: "Paid" },
-  { id: 4, resident: "Harold Martinez", amount: 3_150, type: "Medicaid Claim", date: "Dec 31, 2024", status: "Denied" },
-  { id: 5, resident: "Dorothy Chen", amount: 5_800, type: "LTC Insurance", date: "Dec 30, 2024", status: "Paid" },
-]
+/* --- Card header -------------------------------------------------------- */
+function CardHeader({
+  icon: Icon,
+  title,
+  badgeCount,
+  badgeTone,
+}: {
+  icon: React.ElementType
+  title: string
+  badgeCount: number
+  badgeTone?: "red" | "amber" | "neutral"
+}) {
+  const badgeBg =
+    badgeTone === "red" && badgeCount > 0
+      ? "bg-red-500/15 text-red-600 dark:text-red-400"
+      : badgeTone === "amber" && badgeCount > 0
+        ? "bg-amber-400/15 text-amber-600 dark:text-amber-400"
+        : "bg-[var(--muted)]/60 text-[var(--muted-foreground)]"
 
-/* ── Helpers ──────────────────────────────────────────────── */
+  return (
+    <div className="flex items-center gap-2">
+      <Icon className="size-4 text-[var(--muted-foreground)]" />
+      <span className="text-sm font-semibold text-[var(--foreground)]">{title}</span>
+      <span className={cn("ml-auto inline-flex h-5 items-center rounded-full px-1.5 text-[0.65rem] font-semibold tabular-nums", badgeBg)}>
+        {badgeCount}
+      </span>
+    </div>
+  )
+}
 
+/* --- Status badge ------------------------------------------------------- */
+function TxStatusBadge({ status }: { status: TransactionStatus }) {
+  const styles: Record<TransactionStatus, string> = {
+    Paid: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+    Pending: "bg-amber-400/15 text-amber-600 dark:text-amber-400",
+    Overdue: "bg-red-500/10 text-red-600 dark:text-red-400",
+    Denied: "bg-red-500/10 text-red-600 dark:text-red-400",
+  }
+  return (
+    <span className={cn("inline-flex items-center rounded-full px-1.5 py-0.5 text-[0.6rem] font-medium", styles[status])}>
+      {status}
+    </span>
+  )
+}
+
+/* --- Currency formatter ------------------------------------------------- */
 function fmtCurrency(n: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n)
 }
 
-/* ── Page ─────────────────────────────────────────────────── */
-
-export default function BillingDashboardPage() {
+/* ======================================================================== */
+export default function BillingPage() {
   const { currentCommunity } = useCommunity()
+  const data = getBillingData(currentCommunity.id)
 
   return (
     <div className="space-y-6 p-6">
-      {/* Header */}
-      <PageHeader
-        title="Billing Dashboard"
-        description={`Revenue & collections overview for ${currentCommunity.name}`}
-      >
-        <div className="flex items-center gap-2">
-          <Badge variant="secondary" className="gap-1">
-            <div className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            Live
-          </Badge>
+      {/* ── Header + stat chips ────────────────────────────────── */}
+      <div>
+        <PageHeader
+          title="Revenue"
+          description={`Revenue health for ${currentCommunity.name}`}
+        />
+        <div className="mt-3 flex flex-wrap gap-2">
+          <StatChip icon={DollarSign} count={fmtCurrency(data.summary.monthlyRevenue)} label="monthly" tone="muted" />
+          <StatChip icon={TrendingUp} count={`${data.summary.collectionsRate}%`} label="collections" tone="muted" />
+          <StatChip icon={Clock} count={fmtCurrency(data.summary.outstandingAR)} label="outstanding AR" tone="amber" />
+          <StatChip icon={AlertTriangle} count={fmtCurrency(data.summary.revenueAtRisk)} label="at risk" tone="red" />
         </div>
-      </PageHeader>
-
-      {/* KPI Stats Row */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          title="Monthly Revenue"
-          value={fmtCurrency(1_384_200)}
-          subtitle="January 2025"
-          trend={{ value: 2.0, label: "vs last month" }}
-          icon={<DollarSign className="size-5" />}
-        />
-        <StatCard
-          title="Collections Rate"
-          value="97.0%"
-          subtitle="Rolling 30-day"
-          trend={{ value: 0.5, label: "vs last month" }}
-          icon={<TrendingUp className="size-5" />}
-        />
-        <StatCard
-          title="Outstanding AR"
-          value={fmtCurrency(184_320)}
-          subtitle="$42,100 over 90 days"
-          trend={{ value: -8.2, label: "vs last month" }}
-          icon={<Clock className="size-5" />}
-        />
-        <StatCard
-          title="Claims Pending"
-          value={23}
-          subtitle="$68,400 pending value"
-          trend={{ value: -4, label: "vs last month" }}
-          icon={<FileText className="size-5" />}
-        />
       </div>
 
-      {/* Revenue by Payer Mix */}
-      <GlassCard>
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-foreground">Revenue by Payer Mix</h3>
-          <Button variant="ghost" size="xs" className="gap-1 text-primary">
-            View Details <ArrowRight className="size-3" />
-          </Button>
+      {/* ── AI signal strip ────────────────────────────────────── */}
+      {data.aiSignals.length > 0 && (
+        <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2">
+          <Sparkles className="mt-0.5 size-3.5 shrink-0 text-amber-500" />
+          <p className="text-xs leading-relaxed text-amber-700 dark:text-amber-300">
+            {data.aiSignals.join(" · ")}
+          </p>
         </div>
-        <div className="space-y-4">
-          {payerMix.map((payer) => (
-            <div key={payer.name} className="space-y-1.5">
-              <div className="flex items-center justify-between text-sm">
-                <span className="font-medium text-foreground">{payer.name}</span>
-                <span className="font-mono text-muted-foreground">{payer.pct}%</span>
-              </div>
-              <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted/50">
-                <div
-                  className="h-full rounded-full transition-all duration-500"
-                  style={{ width: `${payer.pct}%`, background: payer.color }}
-                />
-              </div>
-            </div>
-          ))}
-        </div>
-      </GlassCard>
+      )}
 
-      {/* Collections Trend */}
-      <GlassCard>
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-foreground">Collections Trend</h3>
-          <Badge variant="secondary" className="text-xs">6 months</Badge>
+      {/* ── Billing alerts ─────────────────────────────────────── */}
+      {data.alerts.length > 0 && (
+        <GlassCard className="!p-4">
+          <CardHeader icon={AlertTriangle} title="Revenue Alerts" badgeCount={data.alerts.length} badgeTone="red" />
+          <div className="mt-3 space-y-3">
+            {data.alerts.map((alert) => (
+              <div key={alert.id} className="flex items-start gap-2">
+                <SeverityDot level={alert.severity} />
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs text-[var(--foreground)] leading-relaxed">{alert.text}</p>
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    {alert.resident && (
+                      <span className="text-[0.65rem] text-[var(--muted-foreground)]">
+                        {alert.resident} · {alert.unit}
+                      </span>
+                    )}
+                    {alert.revenueImpact && (
+                      <span className="text-[0.65rem] font-mono font-medium text-red-600 dark:text-red-400">
+                        {fmtCurrency(alert.revenueImpact)}/mo
+                      </span>
+                    )}
+                    {alert.aiAction && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[0.6rem] font-medium text-amber-700 dark:text-amber-300">
+                        <Sparkles className="size-2.5" />
+                        {alert.aiAction.label}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </GlassCard>
+      )}
+
+      {/* ── Payer Mix + AR Aging ───────────────────────────────── */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {/* Payer mix */}
+        <GlassCard className="!p-4">
+          <CardHeader icon={DollarSign} title="Payer Mix" badgeCount={data.payerMix.reduce((s, p) => s + p.count, 0)} badgeTone="neutral" />
+          <div className="mt-3 space-y-3">
+            {data.payerMix.map((payer) => (
+              <div key={payer.name}>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-[var(--foreground)]">{payer.name}</span>
+                  <span className="text-[var(--muted-foreground)] tabular-nums">
+                    {payer.count} residents · {fmtCurrency(payer.monthlyRevenue)}
+                  </span>
+                </div>
+                <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-[var(--muted)]/40">
+                  <div
+                    className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+                    style={{ width: `${payer.pct}%` }}
+                  />
+                </div>
+                <div className="mt-0.5 text-right text-[0.6rem] text-[var(--muted-foreground)] tabular-nums">{payer.pct}%</div>
+              </div>
+            ))}
+          </div>
+        </GlassCard>
+
+        {/* AR Aging */}
+        <GlassCard className="!p-4">
+          <CardHeader icon={Clock} title="AR Aging" badgeCount={data.arAging.reduce((s, b) => s + b.count, 0)} badgeTone="amber" />
+          <div className="mt-3 space-y-2">
+            {data.arAging.map((bucket) => {
+              const isOverdue = bucket.label !== "Current"
+              return (
+                <div key={bucket.label} className="flex items-center justify-between rounded-lg border border-[var(--border)]/50 px-3 py-2">
+                  <div className="flex items-center gap-2">
+                    <span className={cn(
+                      "inline-block size-2 rounded-full",
+                      bucket.label === "Current" ? "bg-emerald-500"
+                        : bucket.label === "30 days" ? "bg-amber-400"
+                          : bucket.label === "60 days" ? "bg-orange-500"
+                            : "bg-red-500",
+                    )} />
+                    <span className="text-xs font-medium text-[var(--foreground)]">{bucket.label}</span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="text-[0.65rem] text-[var(--muted-foreground)]">{bucket.count} accts</span>
+                    <span className={cn(
+                      "text-xs font-mono font-semibold tabular-nums",
+                      isOverdue && bucket.amount > 0 ? "text-red-600 dark:text-red-400" : "text-[var(--foreground)]",
+                    )}>
+                      {fmtCurrency(bucket.amount)}
+                    </span>
+                  </div>
+                </div>
+              )
+            })}
+            <div className="pt-1 text-right text-[0.65rem] text-[var(--muted-foreground)]">
+              Total outstanding: <span className="font-mono font-semibold text-[var(--foreground)]">{fmtCurrency(data.summary.outstandingAR)}</span>
+            </div>
+          </div>
+        </GlassCard>
+      </div>
+
+      {/* ── Recent Transactions ────────────────────────────────── */}
+      <GlassCard className="!p-0 overflow-hidden">
+        <div className="px-4 pt-4 pb-2">
+          <CardHeader icon={FileText} title="Recent Transactions" badgeCount={data.recentTransactions.length} badgeTone="neutral" />
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-border/50">
-                <th className="pb-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Month</th>
-                <th className="pb-3 text-right text-xs font-medium uppercase tracking-wider text-muted-foreground">Billed</th>
-                <th className="pb-3 text-right text-xs font-medium uppercase tracking-wider text-muted-foreground">Collected</th>
-                <th className="pb-3 text-right text-xs font-medium uppercase tracking-wider text-muted-foreground">Rate %</th>
+              <tr className="border-b border-[var(--border)]/50">
+                <th className="px-4 py-2 text-left text-[0.65rem] font-medium uppercase tracking-wider text-[var(--muted-foreground)]">Resident</th>
+                <th className="px-4 py-2 text-left text-[0.65rem] font-medium uppercase tracking-wider text-[var(--muted-foreground)]">Unit</th>
+                <th className="px-4 py-2 text-left text-[0.65rem] font-medium uppercase tracking-wider text-[var(--muted-foreground)]">Type</th>
+                <th className="px-4 py-2 text-left text-[0.65rem] font-medium uppercase tracking-wider text-[var(--muted-foreground)]">Date</th>
+                <th className="px-4 py-2 text-right text-[0.65rem] font-medium uppercase tracking-wider text-[var(--muted-foreground)]">Amount</th>
+                <th className="px-4 py-2 text-right text-[0.65rem] font-medium uppercase tracking-wider text-[var(--muted-foreground)]">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border/30">
-              {collectionsTrend.map((row) => (
-                <tr key={row.month} className="transition-colors hover:bg-muted/30">
-                  <td className="py-3 font-medium text-foreground">{row.month}</td>
-                  <td className="py-3 text-right font-mono text-foreground">{fmtCurrency(row.billed)}</td>
-                  <td className="py-3 text-right font-mono text-foreground">{fmtCurrency(row.collected)}</td>
-                  <td className="py-3 text-right">
-                    <Badge
-                      variant="secondary"
-                      className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                    >
-                      {row.rate}%
-                    </Badge>
+            <tbody className="divide-y divide-[var(--border)]/30">
+              {data.recentTransactions.map((tx) => (
+                <tr key={tx.id} className="transition-colors hover:bg-[var(--muted)]/30">
+                  <td className="px-4 py-2.5 text-xs font-medium text-[var(--foreground)]">{tx.resident}</td>
+                  <td className="px-4 py-2.5 text-xs font-mono text-[var(--muted-foreground)]">{tx.unit}</td>
+                  <td className="px-4 py-2.5">
+                    <span className="inline-flex items-center rounded-full border border-[var(--border)]/50 px-1.5 py-0.5 text-[0.6rem] text-[var(--muted-foreground)]">
+                      {tx.type}
+                    </span>
+                  </td>
+                  <td className="px-4 py-2.5 text-xs text-[var(--muted-foreground)]">{tx.date}</td>
+                  <td className="px-4 py-2.5 text-right text-xs font-mono font-semibold text-[var(--foreground)] tabular-nums">{fmtCurrency(tx.amount)}</td>
+                  <td className="px-4 py-2.5 text-right">
+                    <TxStatusBadge status={tx.status} />
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </GlassCard>
-
-      {/* Recent Transactions */}
-      <GlassCard>
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-foreground">Recent Transactions</h3>
-          <Button variant="ghost" size="xs" className="gap-1 text-primary">
-            View All <ArrowRight className="size-3" />
-          </Button>
-        </div>
-        <div className="space-y-2">
-          {recentTransactions.map((tx) => (
-            <div
-              key={tx.id}
-              className="flex items-center gap-3 rounded-lg border border-border/50 p-3 transition-colors hover:bg-muted/50"
-            >
-              <div className="flex size-8 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-                {tx.resident.split(" ").map(n => n[0]).join("")}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-foreground truncate">{tx.resident}</p>
-                <p className="text-xs text-muted-foreground">{tx.type} · {tx.date}</p>
-              </div>
-              <span className="font-mono text-sm font-medium text-foreground">{fmtCurrency(tx.amount)}</span>
-              <Badge
-                variant="secondary"
-                className={
-                  tx.status === "Paid"
-                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                    : tx.status === "Pending"
-                      ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
-                      : "bg-red-500/10 text-red-600 dark:text-red-400"
-                }
-              >
-                {tx.status}
-              </Badge>
-            </div>
-          ))}
+        <div className="border-t border-[var(--border)]/50 px-4 py-2.5 flex items-center justify-between text-[0.65rem] text-[var(--muted-foreground)]">
+          <span>{data.recentTransactions.length} transactions shown</span>
+          <span className="font-mono tabular-nums">
+            Total: {fmtCurrency(data.recentTransactions.reduce((s, t) => s + t.amount, 0))}
+          </span>
         </div>
       </GlassCard>
     </div>

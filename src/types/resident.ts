@@ -11,7 +11,7 @@ export interface Resident {
   unitNumber: string
   floor: number
   wing: string
-  careLevel: 'Independent Living' | 'Assisted Living' | 'Memory Care' | 'Skilled Nursing'
+  careLevel: 'Independent Living' | 'Assisted Living' | 'Memory Care'
   moveInDate: string
   status: 'Active' | 'LOA' | 'Hospital' | 'Discharged'
   primaryPhysician: string

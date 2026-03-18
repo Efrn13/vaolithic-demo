@@ -1,157 +1,232 @@
 "use client"
 
+import { useState } from "react"
+import Link from "next/link"
+import { ClipboardCheck, AlertTriangle, Clock, Calendar } from "lucide-react"
 import { useCommunity } from "@/providers/community-provider"
+import { getClinicalDashboardData } from "@/data/clinical-dashboard"
 import { PageHeader } from "@/components/shared/page-header"
-import { StatCard } from "@/components/shared/stat-card"
 import { GlassCard } from "@/components/shared/glass-card"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import {
-  ClipboardList,
-  CalendarClock,
-  AlertCircle,
-  CheckCircle2,
-  Plus,
-  Sparkles,
-} from "lucide-react"
+import { cn } from "@/lib/utils"
 
-const assessments = [
-  { id: 1, resident: "Margaret Johnson", type: "MDS 3.0", dueDate: "Jan 3, 2025", assignedTo: "Dr. Sarah Chen", status: "Overdue", aiAutoFill: true },
-  { id: 2, resident: "Robert Williams", type: "Fall Risk", dueDate: "Jan 4, 2025", assignedTo: "RN Maria Lopez", status: "Due Soon", aiAutoFill: true },
-  { id: 3, resident: "Eleanor Davis", type: "Pain Assessment", dueDate: "Jan 4, 2025", assignedTo: "RN James Park", status: "Due Soon", aiAutoFill: false },
-  { id: 4, resident: "Harold Martinez", type: "Cognitive Screening", dueDate: "Jan 5, 2025", assignedTo: "Dr. Sarah Chen", status: "Scheduled", aiAutoFill: true },
-  { id: 5, resident: "Dorothy Chen", type: "Nutritional", dueDate: "Jan 6, 2025", assignedTo: "RD Lisa Wong", status: "Scheduled", aiAutoFill: false },
-  { id: 6, resident: "James Thompson", type: "Wound Assessment", dueDate: "Jan 2, 2025", assignedTo: "RN Maria Lopez", status: "Completed", aiAutoFill: true },
-  { id: 7, resident: "Patricia Brown", type: "MDS 3.0", dueDate: "Jan 7, 2025", assignedTo: "Dr. Sarah Chen", status: "Scheduled", aiAutoFill: true },
-  { id: 8, resident: "George Wilson", type: "Fall Risk", dueDate: "Dec 30, 2024", assignedTo: "RN James Park", status: "Overdue", aiAutoFill: true },
-]
+type FilterStatus = "all" | "overdue" | "due-today" | "due-soon"
 
-function getStatusBadgeClasses(status: string) {
+const statusPriority: Record<string, number> = {
+  overdue: 0,
+  "due-today": 1,
+  "due-soon": 2,
+}
+
+function getStatusBadge(status: string) {
   switch (status) {
-    case "Completed":
-      return "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-    case "Due Soon":
-      return "bg-amber-500/10 text-amber-600 dark:text-amber-400"
-    case "Overdue":
-      return "bg-red-500/10 text-red-600 dark:text-red-400"
-    case "Scheduled":
-      return "bg-[#76FB91]/10 text-[#76FB91] dark:text-[#76FB91]"
+    case "overdue":
+      return (
+        <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-red-500/10 text-red-600 dark:text-red-400">
+          Overdue
+        </span>
+      )
+    case "due-today":
+      return (
+        <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-amber-500/10 text-amber-600 dark:text-amber-400">
+          Due Today
+        </span>
+      )
+    case "due-soon":
+      return (
+        <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-blue-500/10 text-blue-600 dark:text-blue-400">
+          Due Soon
+        </span>
+      )
     default:
-      return ""
+      return null
   }
+}
+
+function getInitials(name: string) {
+  return name
+    .split(" ")
+    .map((n) => n[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2)
 }
 
 export default function AssessmentsPage() {
   const { currentCommunity } = useCommunity()
+  const data = getClinicalDashboardData(currentCommunity.id)
+  const allAssessments = data.assessmentsDue.items
 
-  const totalAssessments = assessments.length
-  const dueThisWeek = assessments.filter((a) => a.status === "Due Soon" || a.status === "Overdue").length
-  const overdue = assessments.filter((a) => a.status === "Overdue").length
-  const completedThisMonth = assessments.filter((a) => a.status === "Completed").length
+  const [filter, setFilter] = useState<FilterStatus>("all")
+
+  const filtered =
+    filter === "all"
+      ? allAssessments
+      : allAssessments.filter((item) => item.status === filter)
+
+  const sorted = [...filtered].sort(
+    (a, b) => (statusPriority[a.status] ?? 3) - (statusPriority[b.status] ?? 3)
+  )
+
+  const filterPills: { label: string; value: FilterStatus; count?: number }[] = [
+    { label: "All", value: "all" },
+    { label: "Overdue", value: "overdue", count: data.assessmentsDue.totalOverdue },
+    { label: "Due Today", value: "due-today", count: data.assessmentsDue.dueToday },
+    { label: "Due Soon", value: "due-soon", count: data.assessmentsDue.dueSoon },
+  ]
+
+  const statCards = [
+    {
+      label: "Total",
+      value: allAssessments.length,
+      icon: ClipboardCheck,
+      accent: "",
+    },
+    {
+      label: "Overdue",
+      value: data.assessmentsDue.totalOverdue,
+      icon: AlertTriangle,
+      accent: data.assessmentsDue.totalOverdue > 0 ? "text-red-600 dark:text-red-400" : "",
+    },
+    {
+      label: "Due Today",
+      value: data.assessmentsDue.dueToday,
+      icon: Clock,
+      accent: data.assessmentsDue.dueToday > 0 ? "text-amber-600 dark:text-amber-400" : "",
+    },
+    {
+      label: "Due Soon",
+      value: data.assessmentsDue.dueSoon,
+      icon: Calendar,
+      accent: "text-blue-600 dark:text-blue-400",
+    },
+  ]
 
   return (
     <div className="space-y-6 p-6">
-      {/* Header */}
-      <PageHeader
-        title="Assessments"
-        description={`Clinical assessments for ${currentCommunity.name}`}
-      >
-        <Button size="sm" className="gap-1.5">
-          <Plus className="size-3.5" />
-          New Assessment
-        </Button>
+      {/* Page Header */}
+      <PageHeader title="Assessments">
+        <Badge variant="secondary" className="text-xs">
+          {allAssessments.length} total
+        </Badge>
       </PageHeader>
 
-      {/* Stats Row */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          title="Total Assessments"
-          value={totalAssessments}
-          subtitle="Active this period"
-          icon={<ClipboardList className="size-5" />}
-        />
-        <StatCard
-          title="Due This Week"
-          value={dueThisWeek}
-          subtitle="Requires scheduling"
-          trend={{ value: 8, label: "vs last week" }}
-          icon={<CalendarClock className="size-5" />}
-        />
-        <StatCard
-          title="Overdue"
-          value={overdue}
-          subtitle="Needs immediate attention"
-          trend={{ value: -15, label: "vs last month" }}
-          icon={<AlertCircle className="size-5" />}
-        />
-        <StatCard
-          title="Completed This Month"
-          value={completedThisMonth}
-          subtitle="Jan 2025"
-          trend={{ value: 12, label: "vs last month" }}
-          icon={<CheckCircle2 className="size-5" />}
-        />
+      {/* Stat Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        {statCards.map((card) => (
+          <GlassCard key={card.label} className="p-4">
+            <div className="flex items-center gap-2">
+              <card.icon className={cn("h-4 w-4 text-muted-foreground", card.accent)} />
+              <span className="text-xs text-muted-foreground">{card.label}</span>
+            </div>
+            <p className={cn("text-2xl font-bold mt-1", card.accent)}>
+              {card.value}
+            </p>
+          </GlassCard>
+        ))}
+      </div>
+
+      {/* Filter Pills */}
+      <div className="flex items-center gap-2 flex-wrap">
+        {filterPills.map((pill) => (
+          <button
+            key={pill.value}
+            onClick={() => setFilter(pill.value)}
+            className={cn(
+              "rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors",
+              filter === pill.value
+                ? "bg-[var(--primary)] text-white"
+                : "bg-[var(--accent)] text-[var(--foreground)]"
+            )}
+          >
+            {pill.label}
+            {pill.count !== undefined && (
+              <span className="ml-1.5 opacity-80">({pill.count})</span>
+            )}
+          </button>
+        ))}
       </div>
 
       {/* Assessments Table */}
-      <GlassCard>
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-foreground">All Assessments</h3>
-          <Badge variant="secondary" className="text-xs">
-            {totalAssessments} total
-          </Badge>
-        </div>
-        <div className="overflow-x-auto">
+      {sorted.length === 0 ? (
+        <GlassCard>
+          <div className="flex items-center justify-center py-16">
+            <p className="text-sm text-muted-foreground">
+              No assessments match this filter.
+            </p>
+          </div>
+        </GlassCard>
+      ) : (
+        <GlassCard className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-border/50">
-                <th className="pb-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Resident</th>
-                <th className="pb-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Assessment Type</th>
-                <th className="pb-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Due Date</th>
-                <th className="pb-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Assigned To</th>
-                <th className="pb-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Status</th>
-                <th className="pb-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">AI Auto-Fill</th>
+              <tr className="text-xs text-muted-foreground uppercase tracking-wider">
+                <th className="text-left pb-3 pr-4 font-medium">Resident</th>
+                <th className="text-left pb-3 pr-4 font-medium">Assessment Type</th>
+                <th className="text-left pb-3 pr-4 font-medium">Due Date</th>
+                <th className="text-left pb-3 pr-4 font-medium">Assigned To</th>
+                <th className="text-left pb-3 pr-4 font-medium">Status</th>
+                <th className="text-left pb-3 font-medium">Care Level</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border/30">
-              {assessments.map((assessment) => (
-                <tr key={assessment.id} className="transition-colors hover:bg-muted/30 cursor-pointer">
-                  <td className="py-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className="flex size-7 items-center justify-center rounded-full bg-primary/10 text-[0.6rem] font-semibold text-primary">
-                        {assessment.resident.split(" ").map(n => n[0]).join("")}
+            <tbody>
+              {sorted.map((item) => (
+                <tr
+                  key={item.id}
+                  className="border-t border-[var(--border)]"
+                >
+                  <td className="py-3 pr-4">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--primary)]/10 text-xs font-semibold text-[var(--primary)]">
+                        {getInitials(item.residentName)}
                       </div>
-                      <span className="font-medium text-foreground">{assessment.resident}</span>
+                      <div>
+                        <Link
+                          href={`/residents/${item.residentId}`}
+                          className="text-sm font-medium text-[var(--foreground)] hover:text-[var(--primary)] transition-colors"
+                        >
+                          {item.residentName}
+                        </Link>
+                        <p className="text-xs text-muted-foreground">
+                          {item.room}
+                        </p>
+                      </div>
                     </div>
                   </td>
-                  <td className="py-3">
-                    <Badge variant="outline" className="font-normal">
-                      {assessment.type}
+
+                  <td className="py-3 pr-4">
+                    <Badge variant="secondary" className="text-xs">
+                      {item.assessmentType}
                     </Badge>
                   </td>
-                  <td className="py-3 text-muted-foreground">{assessment.dueDate}</td>
-                  <td className="py-3 text-muted-foreground">{assessment.assignedTo}</td>
-                  <td className="py-3">
-                    <Badge variant="secondary" className={getStatusBadgeClasses(assessment.status)}>
-                      {assessment.status}
-                    </Badge>
+
+                  <td className="py-3 pr-4 text-sm text-[var(--foreground)]">
+                    {item.dueDate}
                   </td>
+
+                  <td className="py-3 pr-4 text-sm text-[var(--foreground)]">
+                    {item.assignedTo ?? "\u2014"}
+                  </td>
+
+                  <td className="py-3 pr-4">
+                    {getStatusBadge(item.status)}
+                  </td>
+
                   <td className="py-3">
-                    {assessment.aiAutoFill ? (
-                      <Badge variant="secondary" className="gap-1 bg-primary/10 text-primary">
-                        <Sparkles className="size-3" />
-                        AI Ready
-                      </Badge>
+                    {item.careLevel ? (
+                      <span className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-[var(--accent)] text-[var(--foreground)]">
+                        {item.careLevel}
+                      </span>
                     ) : (
-                      <span className="text-xs text-muted-foreground">Manual</span>
+                      "\u2014"
                     )}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
-      </GlassCard>
+        </GlassCard>
+      )}
     </div>
   )
 }

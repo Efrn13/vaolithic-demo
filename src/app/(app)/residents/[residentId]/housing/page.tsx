@@ -126,7 +126,7 @@ export default function ResidentHousingPage() {
             <div className="flex items-center justify-between rounded-lg border border-border/40 px-3 py-2.5">
               <span className="text-xs text-muted-foreground">Square Footage</span>
               <span className="text-sm font-medium text-foreground">
-                {resident.careLevel === "Independent Living" ? "450" : resident.careLevel === "Skilled Nursing" ? "280" : "350"} sq ft
+                {resident.careLevel === "Independent Living" ? "450" : "350"} sq ft
               </span>
             </div>
           </div>
@@ -143,7 +143,7 @@ export default function ResidentHousingPage() {
               <span className="text-xs text-muted-foreground">Move-In Date</span>
               <span className="text-sm font-medium text-foreground flex items-center gap-1.5">
                 <Calendar className="size-3 text-muted-foreground" />
-                {new Date(resident.moveInDate).toLocaleDateString("en-US", {
+                {new Date(resident.moveInDate + "T00:00:00").toLocaleDateString("en-US", {
                   month: "long",
                   day: "numeric",
                   year: "numeric",

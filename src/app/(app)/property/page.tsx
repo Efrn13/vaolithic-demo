@@ -1,264 +1,382 @@
 "use client"
 
-import { useCommunity } from "@/providers/community-provider"
-import { PageHeader } from "@/components/shared/page-header"
-import { StatCard } from "@/components/shared/stat-card"
-import { GlassCard } from "@/components/shared/glass-card"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import Link from "next/link"
 import {
-  Building2,
-  Bed,
-  DollarSign,
-  Wrench,
-  ArrowUpRight,
-  ArrowDownLeft,
-  Calendar,
-  User,
+  AlertTriangle, Sparkles, Wrench, Clock, ShieldAlert,
+  DollarSign, ArrowRight, CheckCircle2, XCircle,
+  ClipboardCheck, Building2, Hammer, Shield,
 } from "lucide-react"
+import { useCommunity } from "@/providers/community-provider"
+import { getOperationsData } from "@/data/operations"
+import type { WorkOrderPriority, WorkOrderStatus } from "@/data/operations"
+import { PageHeader } from "@/components/shared/page-header"
+import { GlassCard } from "@/components/shared/glass-card"
+import { cn } from "@/lib/utils"
 
-const unitStatusData = {
-  occupied: 88,
-  vacant: 14,
-  maintenance: 6,
-  reserved: 12,
+/* --- Severity dot ------------------------------------------------------- */
+function SeverityDot({ level }: { level: string }) {
+  const bg =
+    level === "critical" ? "bg-red-500"
+      : level === "high" ? "bg-amber-400"
+        : level === "medium" ? "bg-blue-400"
+          : "bg-emerald-500"
+  return <span className={cn("mt-[5px] inline-block size-1.5 shrink-0 rounded-full", bg)} />
 }
 
-const revenueByType = [
-  { label: "Studio", amount: 142000, pct: 18 },
-  { label: "1 Bedroom", amount: 298000, pct: 38 },
-  { label: "2 Bedroom", amount: 247000, pct: 31 },
-  { label: "Suite", amount: 102000, pct: 13 },
-]
+/* --- Stat chip ---------------------------------------------------------- */
+function StatChip({
+  icon: Icon,
+  count,
+  label,
+  tone,
+}: {
+  icon: React.ElementType
+  count: number | string
+  label: string
+  tone: "red" | "amber" | "muted"
+}) {
+  const countColor =
+    tone === "red" && count !== 0
+      ? "text-red-600 dark:text-red-400"
+      : tone === "amber" && count !== 0
+        ? "text-amber-600 dark:text-amber-400"
+        : "text-[var(--muted-foreground)]"
 
-const upcomingMoveIns = [
-  { name: "Margaret Thompson", unit: "B-204", date: "Mar 18, 2026", careLevel: "Assisted Living" },
-  { name: "Robert Chen", unit: "A-115", date: "Mar 22, 2026", careLevel: "Memory Care" },
-  { name: "Dorothy Williams", unit: "C-308", date: "Mar 25, 2026", careLevel: "Independent Living" },
-  { name: "James Patterson", unit: "B-112", date: "Apr 1, 2026", careLevel: "Assisted Living" },
-]
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)]/60 px-2.5 py-1 text-[0.7rem] leading-none">
+      <Icon className="size-3 text-[var(--muted-foreground)]" />
+      <span className={cn("font-semibold tabular-nums", countColor)}>{count}</span>
+      <span className="text-[var(--muted-foreground)]">{label}</span>
+    </span>
+  )
+}
 
-const upcomingMoveOuts = [
-  { name: "Helen Martinez", unit: "A-103", date: "Mar 20, 2026", reason: "Transfer to SNF" },
-  { name: "Walter Gibson", unit: "C-215", date: "Mar 28, 2026", reason: "Family relocation" },
-  { name: "Patricia Nelson", unit: "B-310", date: "Apr 5, 2026", reason: "End of lease" },
-]
+/* --- Card header -------------------------------------------------------- */
+function CardHeader({
+  icon: Icon,
+  title,
+  badgeCount,
+  badgeTone,
+}: {
+  icon: React.ElementType
+  title: string
+  badgeCount: number
+  badgeTone?: "red" | "amber" | "neutral"
+}) {
+  const badgeBg =
+    badgeTone === "red" && badgeCount > 0
+      ? "bg-red-500/15 text-red-600 dark:text-red-400"
+      : badgeTone === "amber" && badgeCount > 0
+        ? "bg-amber-400/15 text-amber-600 dark:text-amber-400"
+        : "bg-[var(--muted)]/60 text-[var(--muted-foreground)]"
 
-export default function PropertyDashboardPage() {
+  return (
+    <div className="flex items-center gap-2">
+      <Icon className="size-4 text-[var(--muted-foreground)]" />
+      <span className="text-sm font-semibold text-[var(--foreground)]">{title}</span>
+      <span className={cn("ml-auto inline-flex h-5 items-center rounded-full px-1.5 text-[0.65rem] font-semibold tabular-nums", badgeBg)}>
+        {badgeCount}
+      </span>
+    </div>
+  )
+}
+
+/* --- Footer CTA --------------------------------------------------------- */
+function FooterCTA({ href, label }: { href: string; label: string }) {
+  return (
+    <Link href={href} className="flex items-center gap-1 text-xs font-medium text-[var(--primary)] hover:underline">
+      <span>{label}</span>
+      <ArrowRight className="size-3" />
+    </Link>
+  )
+}
+
+/* --- Priority badge ----------------------------------------------------- */
+function PriorityBadge({ priority }: { priority: WorkOrderPriority }) {
+  const styles: Record<WorkOrderPriority, string> = {
+    critical: "bg-red-500/10 text-red-600 dark:text-red-400",
+    high: "bg-amber-400/15 text-amber-600 dark:text-amber-400",
+    medium: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
+    low: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+  }
+  const labels: Record<WorkOrderPriority, string> = {
+    critical: "Critical",
+    high: "High",
+    medium: "Medium",
+    low: "Low",
+  }
+  return (
+    <span className={cn("inline-flex items-center rounded-full px-1.5 py-0.5 text-[0.6rem] font-medium", styles[priority])}>
+      {labels[priority]}
+    </span>
+  )
+}
+
+/* --- Status badge ------------------------------------------------------- */
+function StatusBadge({ status }: { status: WorkOrderStatus }) {
+  const styles: Record<WorkOrderStatus, string> = {
+    open: "bg-red-500/10 text-red-600 dark:text-red-400",
+    "in-progress": "bg-amber-400/15 text-amber-600 dark:text-amber-400",
+    "waiting-parts": "bg-blue-500/10 text-blue-600 dark:text-blue-400",
+    "waiting-vendor": "bg-blue-500/10 text-blue-600 dark:text-blue-400",
+    completed: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+  }
+  const labels: Record<WorkOrderStatus, string> = {
+    open: "Open",
+    "in-progress": "In Progress",
+    "waiting-parts": "Waiting Parts",
+    "waiting-vendor": "Waiting Vendor",
+    completed: "Completed",
+  }
+  return (
+    <span className={cn("inline-flex items-center rounded-full px-1.5 py-0.5 text-[0.6rem] font-medium", styles[status])}>
+      {labels[status]}
+    </span>
+  )
+}
+
+/* --- Category badge ----------------------------------------------------- */
+function CategoryBadge({ category }: { category: string }) {
+  return (
+    <span className="inline-flex items-center rounded-full bg-[var(--foreground)]/5 px-1.5 py-0.5 text-[0.6rem] font-medium text-[var(--muted-foreground)]">
+      {category}
+    </span>
+  )
+}
+
+/* --- Compliance status badge -------------------------------------------- */
+function ComplianceStatusBadge({ status }: { status: "overdue" | "due-soon" | "ok" }) {
+  const styles = {
+    overdue: "bg-red-500/10 text-red-600 dark:text-red-400",
+    "due-soon": "bg-amber-400/15 text-amber-600 dark:text-amber-400",
+    ok: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+  }
+  const labels = { overdue: "Overdue", "due-soon": "Due Soon", ok: "OK" }
+  return (
+    <span className={cn("inline-flex items-center rounded-full px-1.5 py-0.5 text-[0.6rem] font-medium", styles[status])}>
+      {labels[status]}
+    </span>
+  )
+}
+
+/* --- Unit status badge -------------------------------------------------- */
+function UnitStatusBadge({ status }: { status: "blocked" | "ready" | "in-prep" }) {
+  const styles = {
+    blocked: "bg-red-500/10 text-red-600 dark:text-red-400",
+    "in-prep": "bg-amber-400/15 text-amber-600 dark:text-amber-400",
+    ready: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+  }
+  const labels = { blocked: "Blocked", "in-prep": "In Prep", ready: "Ready" }
+  return (
+    <span className={cn("inline-flex items-center rounded-full px-1.5 py-0.5 text-[0.6rem] font-medium", styles[status])}>
+      {labels[status]}
+    </span>
+  )
+}
+
+/* --- Readiness check ---------------------------------------------------- */
+function ReadinessCheck({ label, value }: { label: string; value: boolean }) {
+  return value ? (
+    <span className="inline-flex items-center gap-0.5 text-[0.55rem] text-emerald-600 dark:text-emerald-400">
+      <CheckCircle2 className="size-2.5" />
+      {label}
+    </span>
+  ) : (
+    <span className="inline-flex items-center gap-0.5 text-[0.55rem] text-red-600 dark:text-red-400">
+      <XCircle className="size-2.5" />
+      {label}
+    </span>
+  )
+}
+
+/* === Page Component ===================================================== */
+export default function OperationsDashboardPage() {
   const { currentCommunity } = useCommunity()
+  const data = getOperationsData(currentCommunity.id)
+
+  const sortedWorkOrders = [...data.workOrders].sort((a, b) => {
+    const order: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 }
+    return (order[a.priority] ?? 4) - (order[b.priority] ?? 4)
+  })
 
   return (
     <div className="space-y-6 p-6">
-      {/* Header */}
-      <PageHeader
-        title="Property Dashboard"
-        description={`Property operations for ${currentCommunity.name}`}
-      >
-        <div className="flex items-center gap-2">
-          <Badge variant="secondary" className="gap-1">
-            <div className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            Live
-          </Badge>
-          <Button variant="outline" size="sm">
-            <Calendar className="size-3.5 mr-1.5" />
-            Today
-          </Button>
-        </div>
-      </PageHeader>
+      {/* 1. Header */}
+      <PageHeader title="Operations" description={currentCommunity.name} />
 
-      {/* KPI Stats Row */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          title="Total Units"
-          value={currentCommunity.totalUnits}
-          subtitle={`IL: ${currentCommunity.unitBreakdown.IL} · AL: ${currentCommunity.unitBreakdown.AL} · MC: ${currentCommunity.unitBreakdown.MC}`}
-          icon={<Building2 className="size-5" />}
-        />
-        <StatCard
-          title="Occupancy Rate"
-          value={`${Math.round(currentCommunity.occupancy * 100)}%`}
-          subtitle={`${currentCommunity.occupiedUnits} of ${currentCommunity.totalUnits} occupied`}
-          trend={{ value: 1.5, label: "vs last month" }}
-          icon={<Bed className="size-5" />}
-        />
-        <StatCard
-          title="Avg Monthly Rate"
-          value="$6,580"
-          subtitle="Per unit average"
-          trend={{ value: 3.2, label: "vs last quarter" }}
-          icon={<DollarSign className="size-5" />}
-        />
-        <StatCard
-          title="Maintenance Open"
-          value={14}
-          subtitle="3 overdue"
-          trend={{ value: -8, label: "vs last week" }}
-          icon={<Wrench className="size-5" />}
-        />
+      {/* 2. Summary stat chips */}
+      <div className="flex flex-wrap gap-2">
+        <StatChip icon={Wrench} count={data.summary.openWorkOrders} label="open work orders" tone="amber" />
+        <StatChip icon={AlertTriangle} count={data.summary.criticalCount} label="critical" tone="red" />
+        <StatChip icon={Shield} count={data.summary.complianceOverdue} label="compliance overdue" tone="red" />
+        <StatChip icon={ShieldAlert} count={data.summary.blockedUnits} label="blocked unit" tone="red" />
+        <StatChip icon={DollarSign} count={`$${data.summary.revenueAtRisk.toLocaleString()}`} label="at risk/mo" tone="red" />
+        <StatChip icon={Clock} count={`${data.summary.avgResolutionDays}d`} label="avg resolution" tone="muted" />
       </div>
 
-      {/* Unit Status + Revenue Row */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {/* Unit Status Summary */}
-        <GlassCard>
-          <div className="mb-4 flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-foreground">Unit Status Summary</h3>
-            <span className="text-xs text-muted-foreground">
-              {unitStatusData.occupied + unitStatusData.vacant + unitStatusData.maintenance + unitStatusData.reserved} total
-            </span>
-          </div>
+      {/* 3. AI Signal Strip */}
+      {data.aiSignals.length > 0 && (
+        <div className="flex items-center gap-2 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2">
+          <Sparkles className="size-3.5 shrink-0 text-amber-500" />
+          <p className="text-xs text-[var(--foreground)]">
+            {data.aiSignals.join(" · ")}
+          </p>
+        </div>
+      )}
 
-          {/* Legend */}
-          <div className="mb-4 flex flex-wrap gap-4 text-xs text-muted-foreground">
-            <div className="flex items-center gap-1.5">
-              <div className="size-2.5 rounded-sm bg-emerald-500" />
-              Occupied ({unitStatusData.occupied})
-            </div>
-            <div className="flex items-center gap-1.5">
-              <div className="size-2.5 rounded-sm bg-red-500" />
-              Vacant ({unitStatusData.vacant})
-            </div>
-            <div className="flex items-center gap-1.5">
-              <div className="size-2.5 rounded-sm bg-amber-500" />
-              Maintenance ({unitStatusData.maintenance})
-            </div>
-            <div className="flex items-center gap-1.5">
-              <div className="size-2.5 rounded-sm bg-[#76FB91]" />
-              Reserved ({unitStatusData.reserved})
-            </div>
-          </div>
-
-          {/* Mini colored boxes grid */}
-          <div className="flex flex-wrap gap-1">
-            {Array.from({ length: unitStatusData.occupied }).map((_, i) => (
-              <div
-                key={`occ-${i}`}
-                className="size-3 rounded-[3px] bg-emerald-500/80 transition-colors hover:bg-emerald-400"
-              />
-            ))}
-            {Array.from({ length: unitStatusData.reserved }).map((_, i) => (
-              <div
-                key={`res-${i}`}
-                className="size-3 rounded-[3px] bg-[#76FB91]/80 transition-colors hover:bg-[#5CE07A]"
-              />
-            ))}
-            {Array.from({ length: unitStatusData.maintenance }).map((_, i) => (
-              <div
-                key={`maint-${i}`}
-                className="size-3 rounded-[3px] bg-amber-500/80 transition-colors hover:bg-amber-400"
-              />
-            ))}
-            {Array.from({ length: unitStatusData.vacant }).map((_, i) => (
-              <div
-                key={`vac-${i}`}
-                className="size-3 rounded-[3px] bg-red-500/80 transition-colors hover:bg-red-400"
-              />
-            ))}
-          </div>
-        </GlassCard>
-
-        {/* Revenue by Unit Type */}
-        <GlassCard>
-          <div className="mb-4 flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-foreground">Revenue by Unit Type</h3>
-            <span className="text-xs text-muted-foreground font-mono">$789,000 /mo</span>
-          </div>
-          <div className="space-y-4">
-            {revenueByType.map((item) => (
-              <div key={item.label}>
-                <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <span className="font-medium text-foreground">{item.label}</span>
-                  <span className="text-muted-foreground font-mono">
-                    ${(item.amount / 1000).toFixed(0)}k ({item.pct}%)
+      {/* 4. Priority Work Orders */}
+      <GlassCard className="!p-4 space-y-3">
+        <CardHeader icon={Hammer} title="Priority Work Orders" badgeCount={sortedWorkOrders.length} badgeTone="red" />
+        <div className="divide-y divide-[var(--border)]/30">
+          {sortedWorkOrders.map((wo) => (
+            <div key={wo.id} className="flex items-start gap-2 py-2.5 text-xs">
+              <SeverityDot level={wo.priority} />
+              <div className="min-w-0 flex-1">
+                {/* Row 1: Unit + Issue + Badges */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-medium text-[var(--foreground)]">{wo.unit}</span>
+                  <span className="text-[var(--muted-foreground)]">{wo.issue}</span>
+                  <PriorityBadge priority={wo.priority} />
+                  <StatusBadge status={wo.status} />
+                  <CategoryBadge category={wo.category} />
+                  <span className="ml-auto shrink-0 text-[0.65rem] text-[var(--muted-foreground)]">
+                    <Clock className="mr-0.5 inline size-2.5" />
+                    {wo.daysPending}d pending
                   </span>
                 </div>
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
-                  <div
-                    className="h-full rounded-full transition-all duration-700"
-                    style={{
-                      width: `${item.pct}%`,
-                      background: `rgba(118, 251, 145, ${0.3 + item.pct * 0.007})`,
-                    }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </GlassCard>
-      </div>
 
-      {/* Move-ins / Move-outs Row */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {/* Upcoming Move-ins */}
-        <GlassCard>
-          <div className="mb-4 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <ArrowDownLeft className="size-4 text-emerald-500" />
-              <h3 className="text-sm font-semibold text-foreground">Upcoming Move-ins</h3>
-            </div>
-            <Badge variant="secondary" className="text-xs">
-              {upcomingMoveIns.length} scheduled
-            </Badge>
-          </div>
-          <div className="space-y-3">
-            {upcomingMoveIns.map((item) => (
-              <div
-                key={item.name}
-                className="flex items-center gap-3 rounded-lg border border-border/50 p-3 transition-colors hover:bg-muted/50"
-              >
-                <div className="flex size-8 items-center justify-center rounded-full bg-emerald-500/10 text-xs font-semibold text-emerald-600">
-                  {item.name.split(" ").map((n) => n[0]).join("")}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-foreground truncate">{item.name}</p>
-                  <p className="text-[0.65rem] text-muted-foreground">
-                    Unit {item.unit} · {item.careLevel}
+                {/* Row 2: Move-in blocker flag */}
+                {wo.blocksMoveIn && (
+                  <p className="mt-0.5 text-[0.6rem] font-medium text-red-600 dark:text-red-400">
+                    Blocks move-in: {wo.moveInResident}
+                    {wo.revenueImpact ? ` · $${wo.revenueImpact.toLocaleString()}/mo revenue at risk` : ""}
                   </p>
-                </div>
-                <div className="flex items-center gap-1.5 text-[0.65rem] text-muted-foreground shrink-0">
-                  <Calendar className="size-3" />
-                  {item.date}
-                </div>
-              </div>
-            ))}
-          </div>
-        </GlassCard>
+                )}
 
-        {/* Upcoming Move-outs */}
-        <GlassCard>
-          <div className="mb-4 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <ArrowUpRight className="size-4 text-amber-500" />
-              <h3 className="text-sm font-semibold text-foreground">Upcoming Move-outs</h3>
-            </div>
-            <Badge variant="secondary" className="text-xs">
-              {upcomingMoveOuts.length} scheduled
-            </Badge>
-          </div>
-          <div className="space-y-3">
-            {upcomingMoveOuts.map((item) => (
-              <div
-                key={item.name}
-                className="flex items-center gap-3 rounded-lg border border-border/50 p-3 transition-colors hover:bg-muted/50"
-              >
-                <div className="flex size-8 items-center justify-center rounded-full bg-amber-500/10 text-xs font-semibold text-amber-600">
-                  {item.name.split(" ").map((n) => n[0]).join("")}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-foreground truncate">{item.name}</p>
-                  <p className="text-[0.65rem] text-muted-foreground">
-                    Unit {item.unit} · {item.reason}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1.5 text-[0.65rem] text-muted-foreground shrink-0">
-                  <Calendar className="size-3" />
-                  {item.date}
+                {/* Row 3: Assignee + Next action + AI pill */}
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                  <span>
+                    <span className="text-[var(--muted-foreground)]">Assigned </span>
+                    <span className="font-medium text-[var(--foreground)]">{wo.assignee}</span>
+                  </span>
+                  <span>
+                    <span className="text-[var(--muted-foreground)]">Next </span>
+                    <span className="text-[var(--foreground)]">{wo.nextAction}</span>
+                  </span>
+                  {wo.aiAction && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/8 px-2 py-0.5 text-[0.6rem] font-medium text-amber-600 dark:text-amber-400">
+                      <Sparkles className="size-2.5" />
+                      {wo.aiAction.label}
+                    </span>
+                  )}
                 </div>
               </div>
-            ))}
-          </div>
-        </GlassCard>
-      </div>
+            </div>
+          ))}
+        </div>
+      </GlassCard>
+
+      {/* 5. Compliance Tracker */}
+      <GlassCard className="!p-4 space-y-3">
+        <CardHeader icon={Shield} title="Compliance Tracker" badgeCount={data.compliance.filter((c) => c.status === "overdue").length} badgeTone="red" />
+        <div className="divide-y divide-[var(--border)]/30">
+          {data.compliance.map((item) => (
+            <div key={item.id} className="flex items-start gap-2 py-2.5 text-xs">
+              <SeverityDot level={item.status === "overdue" ? "critical" : item.status === "due-soon" ? "medium" : "low"} />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-medium text-[var(--foreground)]">{item.title}</span>
+                  <ComplianceStatusBadge status={item.status} />
+                  <CategoryBadge category={item.category} />
+                  <span className="text-[var(--muted-foreground)]">{item.area}</span>
+                  <span className="ml-auto shrink-0 text-[0.65rem]">
+                    {item.status === "overdue" ? (
+                      <span className="font-medium text-red-600 dark:text-red-400">
+                        Due {item.dueDate} · {item.daysOverdue}d overdue
+                      </span>
+                    ) : (
+                      <span className="text-[var(--muted-foreground)]">
+                        Due {item.dueDate}
+                      </span>
+                    )}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[var(--muted-foreground)]">
+                  <span className="text-[var(--muted-foreground)]">Next </span>
+                  <span className="text-[var(--foreground)]">{item.nextAction}</span>
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="text-[0.65rem] text-[var(--muted-foreground)]">
+          Annual state survey expected <span className="font-medium text-amber-600 dark:text-amber-400">April 2026</span>
+          {" — "}all overdue items must be resolved before inspection
+        </p>
+      </GlassCard>
+
+      {/* 6. Unit Readiness */}
+      <GlassCard className="!p-4 space-y-3">
+        <CardHeader icon={Building2} title="Unit Readiness" badgeCount={data.unitReadiness.length} badgeTone="neutral" />
+        <div className="divide-y divide-[var(--border)]/30">
+          {data.unitReadiness.map((unit) => (
+            <div key={unit.id} className="flex items-start gap-2 py-2.5 text-xs">
+              <SeverityDot level={unit.status === "blocked" ? "critical" : unit.status === "in-prep" ? "medium" : "low"} />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-medium text-[var(--foreground)]">Rm {unit.unit}</span>
+                  <UnitStatusBadge status={unit.status} />
+                  <span className="inline-flex items-center rounded-full bg-[var(--foreground)]/5 px-1.5 py-0.5 text-[0.6rem] font-medium text-[var(--muted-foreground)]">
+                    {unit.careLevel}
+                  </span>
+                  {unit.residentName ? (
+                    <span className="text-[var(--muted-foreground)]">{unit.residentName}</span>
+                  ) : (
+                    <span className="text-[var(--muted-foreground)] italic">Available</span>
+                  )}
+                  {unit.moveInDate && (
+                    <span className="ml-auto shrink-0 text-[0.65rem] text-[var(--muted-foreground)]">
+                      <Clock className="mr-0.5 inline size-2.5" />
+                      Move-in {unit.moveInDate}
+                    </span>
+                  )}
+                </div>
+
+                {unit.blockers.length > 0 && (
+                  <p className="mt-0.5 text-[0.6rem] font-medium text-red-600 dark:text-red-400">
+                    {unit.blockers.join(" · ")}
+                  </p>
+                )}
+
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                  <ReadinessCheck label="Room" value={unit.checklist.roomReady} />
+                  <ReadinessCheck label="Maint." value={unit.checklist.maintenanceComplete} />
+                  <ReadinessCheck label="Docs" value={unit.checklist.paperworkSigned} />
+                  <ReadinessCheck label="Clinical" value={unit.checklist.clinicalAssessment} />
+                  <ReadinessCheck label="Pharmacy" value={unit.checklist.pharmacySetup} />
+                  <ReadinessCheck label="Family Orient." value={unit.checklist.familyOrientation} />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </GlassCard>
+
+      {/* 7. Operations Handoff */}
+      <GlassCard className="!p-4 space-y-3">
+        <CardHeader icon={ClipboardCheck} title="Operations Handoff" badgeCount={data.handoff.length} badgeTone="neutral" />
+        <div className="space-y-2">
+          {data.handoff.map((item) => (
+            <div key={item.id} className="flex items-start gap-2 text-xs">
+              <span className="mt-[5px] inline-block size-1.5 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
+              <span className="text-[var(--foreground)]">{item.text}</span>
+            </div>
+          ))}
+        </div>
+        <div className="flex items-center gap-4 pt-1">
+          <FooterCTA href="/property/maintenance" label="Work Order Management" />
+        </div>
+      </GlassCard>
     </div>
   )
 }

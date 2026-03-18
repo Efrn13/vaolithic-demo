@@ -12,7 +12,6 @@ import {
   Clock,
   Sparkles,
   GripVertical,
-  User,
 } from "lucide-react"
 
 type KanbanStage = "inquiry" | "tour" | "application" | "approved"
@@ -64,16 +63,6 @@ function getScoreColor(score: number): string {
   if (score >= 90) return "bg-emerald-500/10 text-emerald-600"
   if (score >= 70) return "bg-amber-500/10 text-amber-600"
   return "bg-muted text-muted-foreground"
-}
-
-function getSourceIcon(source: string): string {
-  switch (source) {
-    case "Website": return "globe"
-    case "Referral": return "users"
-    case "Walk-in": return "footprints"
-    case "Physician": return "stethoscope"
-    default: return "user"
-  }
 }
 
 export default function LeasingPage() {

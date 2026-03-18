@@ -7,7 +7,7 @@ interface GlassCardProps extends React.HTMLAttributes<HTMLDivElement> {
 export function GlassCard({ className, children, ...props }: GlassCardProps) {
   return (
     <div
-      className={cn("glass-card p-6", className)}
+      className={cn("glass-card p-6 card-hover-motion", className)}
       {...props}
     >
       {children}

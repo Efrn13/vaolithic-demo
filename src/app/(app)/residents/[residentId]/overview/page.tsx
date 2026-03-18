@@ -1,8 +1,10 @@
 "use client"
 
+import { useMemo } from "react"
 import { useParams } from "next/navigation"
 import { useCommunity } from "@/providers/community-provider"
 import { getResident } from "@/data/residents"
+import { getResidentClinicalSignals } from "@/data/resident-clinical-signals"
 import { GlassCard } from "@/components/shared/glass-card"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -13,14 +15,22 @@ import {
   Phone,
   Mail,
   CreditCard,
-  Clock,
-  DollarSign,
   Heart,
   AlertTriangle,
+  CheckCircle,
+  Activity,
+  Eye,
+  Users,
+  FileText,
 } from "lucide-react"
 
+/** Append T00:00:00 to date-only strings so they parse as local time, not UTC */
+function toLocalDate(dateStr: string) {
+  return new Date(dateStr.includes("T") ? dateStr : dateStr + "T00:00:00")
+}
+
 function formatDate(dateStr: string) {
-  return new Date(dateStr).toLocaleDateString("en-US", {
+  return toLocalDate(dateStr).toLocaleDateString("en-US", {
     month: "long",
     day: "numeric",
     year: "numeric",
@@ -28,7 +38,7 @@ function formatDate(dateStr: string) {
 }
 
 function daysBetween(dateStr: string) {
-  const d = new Date(dateStr)
+  const d = toLocalDate(dateStr)
   const now = new Date()
   return Math.floor((now.getTime() - d.getTime()) / (1000 * 60 * 60 * 24))
 }
@@ -37,6 +47,11 @@ export default function ResidentOverviewPage() {
   const params = useParams()
   const { currentCommunity } = useCommunity()
   const resident = getResident(currentCommunity.id, params.residentId as string)
+
+  const signals = useMemo(
+    () => getResidentClinicalSignals(currentCommunity.id, params.residentId as string),
+    [currentCommunity.id, params.residentId]
+  )
 
   if (!resident) return null
 
@@ -49,42 +64,174 @@ export default function ResidentOverviewPage() {
     High: "bg-red-500/15 text-red-700 dark:text-red-400",
   }
 
+  // Parse vitals for abnormal detection
+  const vitals = resident.recentVitals
+  const bpParts = vitals.bloodPressure.split("/")
+  const systolic = parseInt(bpParts[0], 10)
+  const diastolic = parseInt(bpParts[1], 10)
+  const bpAbnormal = systolic > 140 || diastolic > 90
+  const hrAbnormal = vitals.heartRate < 60 || vitals.heartRate > 100
+  const o2Abnormal = vitals.oxygenSaturation < 95
+
+  const hasNoActiveIssues =
+    signals.overdueAssessments === 0 &&
+    signals.openIncidents === 0 &&
+    signals.pendingOrders === 0
+
+  // Decline watch badge color
+  const declineWatchColorMap: Record<string, string> = {
+    returned: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+    declining: "bg-red-500/15 text-red-700 dark:text-red-400",
+    monitoring: "bg-blue-500/15 text-blue-700 dark:text-blue-400",
+  }
+
   return (
     <div className="space-y-6 p-6">
-      {/* Quick Stats Row */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <GlassCard className="flex items-center gap-4">
-          <div className="flex size-10 items-center justify-center rounded-full bg-primary/10">
-            <User className="size-5 text-primary" />
+      {/* Clinical & Operational Snapshot */}
+      <GlassCard>
+        <div className="mb-4 flex items-center gap-2">
+          <Activity className="size-4 text-primary" />
+          <h3 className="text-sm font-semibold text-foreground">Clinical &amp; Operational Snapshot</h3>
+        </div>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+          {/* 1. Active Issues */}
+          <div className="rounded-lg border border-border/40 p-3">
+            <p className="text-xs font-medium text-muted-foreground mb-2">Active Issues</p>
+            {hasNoActiveIssues ? (
+              <div className="flex items-center gap-1.5">
+                <CheckCircle className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">No active issues</span>
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {signals.overdueAssessments > 0 && (
+                  <Badge className="bg-red-500/15 text-red-700 dark:text-red-400 border-0 text-[0.65rem] h-5">
+                    {signals.overdueAssessments} overdue assessments
+                  </Badge>
+                )}
+                {signals.openIncidents > 0 && (
+                  <Badge className="bg-red-500/15 text-red-700 dark:text-red-400 border-0 text-[0.65rem] h-5">
+                    {signals.openIncidents} open incidents
+                  </Badge>
+                )}
+                {signals.pendingOrders > 0 && (
+                  <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-0 text-[0.65rem] h-5">
+                    {signals.pendingOrders} pending orders
+                  </Badge>
+                )}
+              </div>
+            )}
           </div>
-          <div>
-            <p className="text-xs text-muted-foreground">Age</p>
-            <p className="text-xl font-bold text-foreground">{resident.age}</p>
+
+          {/* 2. Care Plan Status */}
+          <div className="rounded-lg border border-border/40 p-3">
+            <p className="text-xs font-medium text-muted-foreground mb-2">Care Plan Status</p>
+            {signals.overdueCarePlans > 0 ? (
+              <div className="flex items-center gap-1.5">
+                <FileText className="size-3.5 text-red-600 dark:text-red-400" />
+                <span className="text-xs font-medium text-red-700 dark:text-red-400">
+                  {signals.overdueCarePlans} overdue
+                </span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <CheckCircle className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">Care plans current</span>
+              </div>
+            )}
           </div>
-        </GlassCard>
-        <GlassCard className="flex items-center gap-4">
-          <div className="flex size-10 items-center justify-center rounded-full bg-primary/10">
-            <Clock className="size-5 text-primary" />
+
+          {/* 3. Decline Watch (conditional) */}
+          {signals.declineWatchStatus && (
+            <div className="rounded-lg border border-border/40 p-3">
+              <p className="text-xs font-medium text-muted-foreground mb-2">Decline Watch</p>
+              <div className="space-y-1.5">
+                <Badge className={`border-0 text-[0.65rem] h-5 capitalize ${declineWatchColorMap[signals.declineWatchStatus] || ""}`}>
+                  <Eye className="size-3 mr-1" />
+                  {signals.declineWatchStatus}
+                </Badge>
+                {signals.declineWatchReason && (
+                  <p className="text-xs text-muted-foreground truncate" title={signals.declineWatchReason}>
+                    {signals.declineWatchReason}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 4. Family Engagement */}
+          <div className="rounded-lg border border-border/40 p-3">
+            <p className="text-xs font-medium text-muted-foreground mb-2">Family Engagement</p>
+            {signals.familyFollowUpPending ? (
+              <div className="flex items-center gap-1.5">
+                <Users className="size-3.5 text-amber-600 dark:text-amber-400" />
+                <span className="text-xs font-medium text-amber-700 dark:text-amber-400">
+                  {signals.familyFollowUpItems.length} pending follow-ups
+                </span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <CheckCircle className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">No pending follow-ups</span>
+              </div>
+            )}
           </div>
-          <div>
-            <p className="text-xs text-muted-foreground">Length of Stay</p>
-            <p className="text-xl font-bold text-foreground">
-              {lengthOfStayMonths > 0 ? `${lengthOfStayMonths} mo` : `${lengthOfStay} days`}
-            </p>
+
+          {/* 5. Recent Vitals */}
+          <div className="rounded-lg border border-border/40 p-3">
+            <p className="text-xs font-medium text-muted-foreground mb-2">Recent Vitals</p>
+            <div className="flex flex-wrap gap-x-3 gap-y-1">
+              <span className="text-xs">
+                <span className="text-muted-foreground">BP </span>
+                <span className={`font-medium ${bpAbnormal ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>
+                  {vitals.bloodPressure}
+                </span>
+              </span>
+              <span className="text-xs">
+                <span className="text-muted-foreground">HR </span>
+                <span className={`font-medium ${hrAbnormal ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>
+                  {vitals.heartRate}
+                </span>
+              </span>
+              <span className="text-xs">
+                <span className="text-muted-foreground">O2 </span>
+                <span className={`font-medium ${o2Abnormal ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>
+                  {vitals.oxygenSaturation}%
+                </span>
+              </span>
+            </div>
           </div>
-        </GlassCard>
-        <GlassCard className="flex items-center gap-4">
-          <div className="flex size-10 items-center justify-center rounded-full bg-primary/10">
-            <DollarSign className="size-5 text-primary" />
+
+          {/* 6. Quick Facts */}
+          <div className="rounded-lg border border-border/40 p-3">
+            <p className="text-xs font-medium text-muted-foreground mb-2">Quick Facts</p>
+            <div className="space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-muted-foreground">Age</span>
+                <span className="text-xs font-medium text-foreground">{resident.age}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-muted-foreground">Length of Stay</span>
+                <span className="text-xs font-medium text-foreground">
+                  {lengthOfStayMonths > 0 ? `${lengthOfStayMonths} mo` : `${lengthOfStay} days`}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-muted-foreground">Monthly Rate</span>
+                <span className="text-xs font-medium text-foreground">${resident.monthlyRate.toLocaleString()}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-muted-foreground">Payer Type</span>
+                <Badge variant="secondary" className="text-[0.6rem] h-4">{resident.payerType}</Badge>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-muted-foreground">Move-in Date</span>
+                <span className="text-xs font-medium text-foreground">{formatDate(resident.moveInDate)}</span>
+              </div>
+            </div>
           </div>
-          <div>
-            <p className="text-xs text-muted-foreground">Monthly Rate</p>
-            <p className="text-xl font-bold text-foreground">
-              ${resident.monthlyRate.toLocaleString()}
-            </p>
-          </div>
-        </GlassCard>
-      </div>
+        </div>
+      </GlassCard>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Personal Information */}

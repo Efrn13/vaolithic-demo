@@ -10,6 +10,7 @@ import {
   Building2,
 } from "lucide-react"
 import { useCommunity } from "@/providers/community-provider"
+import { useRole } from "@/providers/role-provider"
 import { navGroups } from "@/lib/constants"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -41,6 +42,7 @@ const SIDEBAR_COLLAPSED_WIDTH = 64
 export function Sidebar({ collapsed, onToggle }: SidebarProps) {
   const pathname = usePathname()
   const { currentCommunity, communities, switchCommunity } = useCommunity()
+  const { currentUser } = useRole()
 
   return (
     <motion.aside
@@ -179,7 +181,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
             <div key={group.label} className="py-1">
               {/* Group label */}
               <AnimatePresence mode="wait">
-                {!collapsed && (
+                {!collapsed && group.label && (
                   <motion.div
                     initial={{ opacity: 0, height: 0 }}
                     animate={{ opacity: 1, height: "auto" }}
@@ -291,18 +293,18 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
           </Tooltip>
         )}
 
-        {/* Get Pro / Upgrade card — dark green */}
+        {/* Building status card */}
         {!collapsed && (
           <div className="rounded-xl bg-[var(--primary-dark)] p-3 text-white">
-            <p className="text-xs font-medium leading-snug opacity-90">
-              Gain full access to AI insights and reports.
+            <div className="flex items-center gap-1.5 mb-1">
+              <span className="size-1.5 rounded-full bg-amber-400 animate-pulse" />
+              <span className="text-[11px] font-medium opacity-90">
+                Priority issues active today
+              </span>
+            </div>
+            <p className="text-[10px] leading-snug opacity-70">
+              AI monitoring active &middot; building watchlist on
             </p>
-            <Button
-              size="sm"
-              className="mt-2 w-full bg-[var(--primary)] hover:bg-[#45A360] text-white font-semibold rounded-lg"
-            >
-              Upgrade
-            </Button>
           </div>
         )}
 
@@ -321,7 +323,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
               >
                 <Avatar size="sm">
                   <AvatarFallback className="bg-[var(--primary-dark)] text-white text-[0.6rem] font-semibold">
-                    SC
+                    {currentUser.initials}
                   </AvatarFallback>
                 </Avatar>
                 <AnimatePresence mode="wait">
@@ -334,10 +336,10 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
                       className="flex min-w-0 flex-col overflow-hidden"
                     >
                       <span className="truncate text-xs font-medium text-[var(--foreground)]">
-                        Sarah Chen
+                        {currentUser.name}
                       </span>
                       <span className="truncate text-[0.65rem] text-[var(--muted-foreground)]">
-                        Administrator
+                        {currentUser.roleLabel}
                       </span>
                     </motion.div>
                   )}
@@ -347,7 +349,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
           />
           {collapsed && (
             <TooltipContent side="right">
-              Sarah Chen &middot; Administrator
+              {currentUser.name} &middot; {currentUser.roleLabel}
             </TooltipContent>
           )}
         </Tooltip>

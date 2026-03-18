@@ -27,7 +27,7 @@ export function StatCard({ title, value, subtitle, trend, icon, className }: Sta
           </div>
         )}
         <div className="min-w-0 flex-1 text-right">
-          <p className="text-[22px] sm:text-[26px] leading-none font-bold tracking-tight text-[var(--foreground)]">
+          <p className="text-[22px] sm:text-[26px] lg:text-[22px] xl:text-[26px] leading-none font-bold tracking-tight text-[var(--foreground)] truncate">
             {value}
           </p>
           <p className="text-xs font-medium text-[var(--muted-foreground)] mt-1">

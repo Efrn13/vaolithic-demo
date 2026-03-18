@@ -1,229 +1,616 @@
 "use client"
 
+import Link from "next/link"
+import {
+  Pill, ClipboardCheck, ClipboardList, FileText, AlertTriangle,
+  FileWarning, ShieldAlert, ArrowRightLeft, ArrowRight, Eye, Users,
+  FileEdit, Activity, Building2, TestTubes, Sparkles,
+} from "lucide-react"
 import { useCommunity } from "@/providers/community-provider"
+import { getClinicalDashboardData } from "@/data/clinical-dashboard"
 import { PageHeader } from "@/components/shared/page-header"
-import { StatCard } from "@/components/shared/stat-card"
 import { GlassCard } from "@/components/shared/glass-card"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import {
-  Users,
-  ClipboardList,
-  HeartPulse,
-  AlertTriangle,
-  Calendar,
-  ArrowRight,
-} from "lucide-react"
+import { cn } from "@/lib/utils"
 
-const qualityMeasures = [
-  { name: "Fall Rate", value: "3.2 per 1,000 days", target: "< 4.0", status: "on-target" },
-  { name: "Infection Rate", value: "0.8%", target: "< 1.0%", status: "on-target" },
-  { name: "Medication Error Rate", value: "1.2%", target: "< 1.0%", status: "above-target" },
-  { name: "Readmission Rate", value: "12.5%", target: "< 15%", status: "on-target" },
-]
+/* --- Tag color mapping -------------------------------------------------- */
+function tagColor(tag: string) {
+  switch (tag) {
+    case "Fall Risk":
+    case "Post-Incident":
+      return "bg-red-500/15 text-red-600 dark:text-red-400"
+    case "Decline Watch":
+    case "High Acuity":
+      return "bg-amber-400/15 text-amber-600 dark:text-amber-400"
+    case "Med Change":
+      return "bg-purple-500/15 text-purple-600 dark:text-purple-400"
+    case "New Admission":
+    case "BP Watch":
+      return "bg-blue-400/15 text-blue-600 dark:text-blue-400"
+    default:
+      return "bg-[var(--muted)]/60 text-[var(--muted-foreground)]"
+  }
+}
 
-const upcomingAssessments = [
-  { id: 1, resident: "Margaret Johnson", type: "MDS 3.0", dueDate: "Jan 3, 2025", status: "Due Today" },
-  { id: 2, resident: "Robert Williams", type: "Fall Risk", dueDate: "Jan 4, 2025", status: "Due Soon" },
-  { id: 3, resident: "Eleanor Davis", type: "Pain Assessment", dueDate: "Jan 4, 2025", status: "Due Soon" },
-  { id: 4, resident: "Harold Martinez", type: "Cognitive Screening", dueDate: "Jan 5, 2025", status: "Scheduled" },
-  { id: 5, resident: "Dorothy Chen", type: "Nutritional", dueDate: "Jan 6, 2025", status: "Scheduled" },
-]
+/* --- Urgency dot -------------------------------------------------------- */
+function UrgencyDot({ level }: { level: string }) {
+  const bg =
+    level === "high" || level === "critical"
+      ? "bg-red-500"
+      : level === "medium" || level === "elevated"
+        ? "bg-amber-400"
+        : "bg-emerald-500"
+  return <span className={cn("mt-[5px] inline-block size-1.5 shrink-0 rounded-full", bg)} />
+}
 
-const recentIncidents = [
-  { id: 1, resident: "James Thompson", type: "Fall — No Injury", date: "Jan 2, 2025", severity: "Low" },
-  { id: 2, resident: "Patricia Brown", type: "Medication Reaction", date: "Jan 1, 2025", severity: "Medium" },
-  { id: 3, resident: "George Wilson", type: "Skin Tear", date: "Dec 30, 2024", severity: "Low" },
-]
+/* --- Stat chip ---------------------------------------------------------- */
+function StatChip({
+  icon: Icon,
+  count,
+  label,
+  tone,
+}: {
+  icon: React.ElementType
+  count: number
+  label: string
+  tone: "red" | "amber" | "muted"
+}) {
+  const countColor =
+    tone === "red" && count > 0
+      ? "text-red-600 dark:text-red-400"
+      : tone === "amber" && count > 0
+        ? "text-amber-600 dark:text-amber-400"
+        : "text-[var(--muted-foreground)]"
 
-export default function ClinicalDashboardPage() {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)]/60 px-2.5 py-1 text-[0.7rem] leading-none">
+      <Icon className="size-3 text-[var(--muted-foreground)]" />
+      <span className={cn("font-semibold tabular-nums", countColor)}>{count}</span>
+      <span className="text-[var(--muted-foreground)]">{label}</span>
+    </span>
+  )
+}
+
+/* --- Card header -------------------------------------------------------- */
+function CardHeader({
+  icon: Icon,
+  title,
+  badgeCount,
+  badgeTone,
+}: {
+  icon: React.ElementType
+  title: string
+  badgeCount: number
+  badgeTone?: "red" | "amber" | "neutral"
+}) {
+  const badgeBg =
+    badgeTone === "red" && badgeCount > 0
+      ? "bg-red-500/15 text-red-600 dark:text-red-400"
+      : badgeTone === "amber" && badgeCount > 0
+        ? "bg-amber-400/15 text-amber-600 dark:text-amber-400"
+        : "bg-[var(--muted)]/60 text-[var(--muted-foreground)]"
+
+  return (
+    <div className="flex items-center gap-2">
+      <Icon className="size-4 text-[var(--muted-foreground)]" />
+      <span className="text-sm font-semibold text-[var(--foreground)]">{title}</span>
+      <span className={cn("ml-auto inline-flex h-5 items-center rounded-full px-1.5 text-[0.65rem] font-semibold tabular-nums", badgeBg)}>
+        {badgeCount}
+      </span>
+    </div>
+  )
+}
+
+/* --- Mini stat ---------------------------------------------------------- */
+function MiniStat({ value, label, tone }: { value: number; label: string; tone?: "red" | "amber" }) {
+  const color =
+    tone === "red" && value > 0
+      ? "text-red-600 dark:text-red-400"
+      : tone === "amber" && value > 0
+        ? "text-amber-600 dark:text-amber-400"
+        : "text-[var(--muted-foreground)]"
+  return (
+    <span className="text-[0.65rem] leading-none">
+      <span className={cn("font-semibold tabular-nums", color)}>{value}</span>{" "}
+      <span className="text-[var(--muted-foreground)]">{label}</span>
+    </span>
+  )
+}
+
+/* --- Footer CTA --------------------------------------------------------- */
+function FooterCTA({ href, label }: { href: string; label: string }) {
+  return (
+    <Link href={href} className="flex items-center gap-1 text-xs font-medium text-[var(--primary)] hover:underline">
+      <span>{label}</span>
+      <ArrowRight className="size-3" />
+    </Link>
+  )
+}
+
+/* === Page Component ===================================================== */
+export default function ClinicalPage() {
   const { currentCommunity } = useCommunity()
+  const data = getClinicalDashboardData(currentCommunity.id)
+
+  const totalDocGaps =
+    data.documentationRisk.unsignedOrders +
+    data.documentationRisk.overdueCarePlans +
+    data.documentationRisk.missingDocumentation
+
+  const criticalHighRisk = data.highRiskResidents.items.filter(
+    (r) => r.severity === "critical"
+  ).length
+
+  const sortedAssessments = [...data.assessmentsDue.items].sort((a, b) => {
+    const order: Record<string, number> = { overdue: 0, "due-today": 1, "due-soon": 2 }
+    return (order[a.status] ?? 3) - (order[b.status] ?? 3)
+  })
 
   return (
     <div className="space-y-6 p-6">
-      {/* Header */}
-      <PageHeader
-        title="Clinical Dashboard"
-        description={`Clinical overview for ${currentCommunity.name}`}
-      >
-        <div className="flex items-center gap-2">
-          <Badge variant="secondary" className="gap-1">
-            <div className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            Live
-          </Badge>
-          <Button variant="outline" size="sm">
-            <Calendar className="size-3.5 mr-1.5" />
-            Today
-          </Button>
-        </div>
+      {/* 1. Page Header */}
+      <PageHeader title="Clinical Operations" description={currentCommunity.name}>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-400/30 bg-blue-400/10 px-2.5 py-1 text-[0.7rem] font-medium text-blue-600 dark:text-blue-400">
+          <span className="relative flex size-1.5">
+            <span className="absolute inline-flex size-full animate-ping rounded-full bg-blue-400 opacity-75" />
+            <span className="relative inline-flex size-1.5 rounded-full bg-blue-500" />
+          </span>
+          Live
+        </span>
       </PageHeader>
 
-      {/* KPI Stats Row */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          title="Total Census"
-          value={142}
-          subtitle="IL: 68 · AL: 42 · MC: 22 · SNF: 10"
-          trend={{ value: 2.1, label: "vs last month" }}
-          icon={<Users className="size-5" />}
-        />
-        <StatCard
-          title="Assessments Due"
-          value={18}
-          subtitle="5 overdue · 13 upcoming"
-          trend={{ value: -12, label: "vs last month" }}
-          icon={<ClipboardList className="size-5" />}
-        />
-        <StatCard
-          title="Active Care Plans"
-          value={134}
-          subtitle="8 reviews due this week"
-          trend={{ value: 3.4, label: "vs last month" }}
-          icon={<HeartPulse className="size-5" />}
-        />
-        <StatCard
-          title="Incidents (MTD)"
-          value={7}
-          subtitle="3 falls · 2 med errors · 2 other"
-          trend={{ value: -22, label: "vs last month" }}
-          icon={<AlertTriangle className="size-5" />}
-        />
+      {/* 2. Clinical Summary Row */}
+      <div className="flex flex-wrap gap-2">
+        <StatChip icon={AlertTriangle} count={data.assessmentsDue.totalOverdue} label="overdue" tone="red" />
+        <StatChip icon={ShieldAlert} count={data.incidentFollowUp.openIncidents} label="incidents" tone="red" />
+        <StatChip icon={FileText} count={data.physicianOrders.pendingSignatures} label="pending signatures" tone="amber" />
+        <StatChip icon={FileWarning} count={totalDocGaps} label="doc gaps" tone="amber" />
+        <StatChip icon={Eye} count={data.declineWatch.items.length} label="decline watch" tone="amber" />
+        <StatChip icon={Users} count={data.censusMix.total} label="census" tone="muted" />
       </div>
 
-      {/* Quality Measures */}
-      <GlassCard>
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-foreground">Quality Measures</h3>
-          <Button variant="ghost" size="xs" className="gap-1 text-primary">
-            View Details <ArrowRight className="size-3" />
-          </Button>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border/50">
-                <th className="pb-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Measure</th>
-                <th className="pb-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Current Value</th>
-                <th className="pb-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Target</th>
-                <th className="pb-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/30">
-              {qualityMeasures.map((measure) => (
-                <tr key={measure.name} className="transition-colors hover:bg-muted/30">
-                  <td className="py-3 font-medium text-foreground">{measure.name}</td>
-                  <td className="py-3 font-mono text-foreground">{measure.value}</td>
-                  <td className="py-3 text-muted-foreground">{measure.target}</td>
-                  <td className="py-3">
-                    <Badge
-                      variant="secondary"
-                      className={
-                        measure.status === "on-target"
-                          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                          : "bg-red-500/10 text-red-600 dark:text-red-400"
-                      }
+      {/* 3. Primary Work Queues */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {/* Card A: Med Watch */}
+        <GlassCard className="!p-4 space-y-3">
+          <CardHeader icon={Pill} title="Med Watch" badgeCount={data.medWatch.residentsAffected} badgeTone="amber" />
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <MiniStat value={data.medWatch.expiringMeds} label="expiring" tone="amber" />
+            <MiniStat value={data.medWatch.missedPasses} label="missed" tone="red" />
+            <MiniStat value={data.medWatch.pendingPharmacy} label="pending pharmacy" />
+          </div>
+          <ul className="space-y-2">
+            {data.medWatch.items.slice(0, 3).map((item) => (
+              <li key={item.id} className="flex items-start gap-2 text-xs text-[var(--foreground)]">
+                <UrgencyDot level={item.urgency} />
+                <span className="line-clamp-1">{item.description}</span>
+              </li>
+            ))}
+          </ul>
+          <FooterCTA href="/clinical/emar" label="View eMAR" />
+        </GlassCard>
+
+        {/* Card B: Assessments Due */}
+        <GlassCard className="!p-4 space-y-3">
+          <CardHeader icon={ClipboardCheck} title="Assessments" badgeCount={data.assessmentsDue.totalOverdue} badgeTone="red" />
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <MiniStat value={data.assessmentsDue.totalOverdue} label="overdue" tone="red" />
+            <MiniStat value={data.assessmentsDue.dueToday} label="today" tone="amber" />
+            <MiniStat value={data.assessmentsDue.dueSoon} label="soon" />
+          </div>
+          <ul className="space-y-2">
+            {sortedAssessments.slice(0, 3).map((item) => (
+              <li key={item.id} className="flex items-start gap-2 text-xs">
+                <UrgencyDot level={item.status === "overdue" ? "high" : item.status === "due-today" ? "medium" : "routine"} />
+                <span className="min-w-0">
+                  {item.residentId ? (
+                    <Link href={`/residents/${item.residentId}`} className="font-medium text-[var(--primary)] hover:underline">
+                      {item.residentName}
+                    </Link>
+                  ) : (
+                    <span className="font-medium text-[var(--foreground)]">{item.residentName}</span>
+                  )}
+                  <span className="text-[var(--muted-foreground)]">
+                    {" "}&middot; {item.assessmentType} &middot; {item.dueDate}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <FooterCTA href="/clinical/assessments" label="View All Assessments" />
+        </GlassCard>
+
+        {/* Card C: Care Plans */}
+        <GlassCard className="!p-4 space-y-3">
+          <CardHeader icon={ClipboardList} title="Care Plans" badgeCount={data.carePlans.overdueReviews} badgeTone="red" />
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <MiniStat value={data.carePlans.overdueReviews} label="overdue" tone="red" />
+            <MiniStat value={data.carePlans.pendingUpdates} label="pending" />
+          </div>
+          <ul className="space-y-2">
+            {data.carePlans.items.slice(0, 3).map((item) => (
+              <li key={item.id} className="flex items-start gap-2 text-xs">
+                <UrgencyDot level="medium" />
+                <span className="min-w-0">
+                  {item.residentId ? (
+                    <Link href={`/residents/${item.residentId}`} className="font-medium text-[var(--primary)] hover:underline">
+                      {item.residentName}
+                    </Link>
+                  ) : (
+                    <span className="font-medium text-[var(--foreground)]">{item.residentName}</span>
+                  )}
+                  <span className="text-[var(--muted-foreground)]">
+                    {" "}&middot; <span className="line-clamp-1 inline">{item.reason}</span>
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <FooterCTA href="/clinical/care-plans" label="View Care Plans" />
+        </GlassCard>
+
+        {/* Card D: Physician Orders */}
+        <GlassCard className="!p-4 space-y-3">
+          <CardHeader icon={FileText} title="Orders" badgeCount={data.physicianOrders.pendingSignatures} badgeTone="amber" />
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <MiniStat value={data.physicianOrders.pendingSignatures} label="pending" tone="amber" />
+            <MiniStat value={data.physicianOrders.expiringOrders} label="expiring" />
+            <MiniStat value={data.physicianOrders.newRecommendations} label="new" />
+          </div>
+          <ul className="space-y-2">
+            {data.physicianOrders.items.slice(0, 3).map((item) => (
+              <li key={item.id} className="flex items-start gap-2 text-xs">
+                <UrgencyDot level={item.urgency} />
+                <span className="min-w-0">
+                  {item.residentId ? (
+                    <Link href={`/residents/${item.residentId}`} className="font-medium text-[var(--primary)] hover:underline">
+                      {item.residentName}
+                    </Link>
+                  ) : (
+                    <span className="font-medium text-[var(--foreground)]">{item.residentName}</span>
+                  )}
+                  <span className="text-[var(--muted-foreground)]">
+                    {" "}&middot; <span className="line-clamp-1 inline">{item.description}</span>
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <FooterCTA href="/clinical/physician-orders" label="View Orders" />
+        </GlassCard>
+
+        {/* Card E: Open Incidents */}
+        <GlassCard className="!p-4 space-y-3">
+          <CardHeader icon={AlertTriangle} title="Incidents" badgeCount={data.incidentFollowUp.openIncidents} badgeTone="red" />
+          {data.incidentFollowUp.items.length > 0 ? (
+            <ul className="space-y-2.5">
+              {data.incidentFollowUp.items.map((item) => (
+                <li key={item.id} className="space-y-0.5 text-xs">
+                  <div className="flex items-center gap-2">
+                    {item.residentId ? (
+                      <Link href={`/residents/${item.residentId}`} className="font-medium text-[var(--primary)] hover:underline">
+                        {item.residentName}
+                      </Link>
+                    ) : (
+                      <span className="font-medium text-[var(--foreground)]">{item.residentName}</span>
+                    )}
+                    <span className="text-[var(--muted-foreground)]">&middot; {item.incidentType}</span>
+                    <span
+                      className={cn(
+                        "ml-auto inline-flex h-4 items-center rounded-full px-1.5 text-[0.6rem] font-semibold tabular-nums",
+                        item.daysOpen === 0
+                          ? "bg-red-500/15 text-red-600 dark:text-red-400"
+                          : item.daysOpen <= 3
+                            ? "bg-amber-400/15 text-amber-600 dark:text-amber-400"
+                            : "bg-[var(--muted)]/60 text-[var(--muted-foreground)]"
+                      )}
                     >
-                      {measure.status === "on-target" ? "On Target" : "Above Target"}
-                    </Badge>
-                  </td>
-                </tr>
+                      {item.daysOpen}d
+                    </span>
+                  </div>
+                  <p className="text-[var(--muted-foreground)] line-clamp-1">{item.status}</p>
+                </li>
               ))}
-            </tbody>
-          </table>
+            </ul>
+          ) : (
+            <p className="text-xs text-[var(--muted-foreground)]">No open incidents.</p>
+          )}
+        </GlassCard>
+
+        {/* Card F: Documentation Risk */}
+        <GlassCard className="!p-4 space-y-3">
+          <CardHeader icon={FileWarning} title="Documentation" badgeCount={totalDocGaps} badgeTone="amber" />
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <MiniStat value={data.documentationRisk.unsignedOrders} label="unsigned" tone="amber" />
+            <MiniStat value={data.documentationRisk.overdueCarePlans} label="overdue CP" tone="red" />
+            <MiniStat value={data.documentationRisk.missingDocumentation} label="missing" />
+          </div>
+          <ul className="space-y-2">
+            {data.documentationRisk.items.slice(0, 3).map((item) => (
+              <li key={item.id} className="flex items-start gap-2 text-xs">
+                <UrgencyDot level={item.severity} />
+                <span className="min-w-0">
+                  <span className="line-clamp-1 text-[var(--foreground)]">{item.description}</span>
+                  <span className="text-[var(--muted-foreground)]"> &middot; {item.dueDate}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </GlassCard>
+      </div>
+
+      {/* 3b. Recent Clinical Notes */}
+      {(data.progressNotes?.items?.length ?? 0) > 0 && (() => {
+        const notes = data.progressNotes!.items
+        // Show flagged first, then most recent — cap at 4
+        const sorted = [...notes].sort((a, b) => {
+          if (a.flagged && !b.flagged) return -1
+          if (!a.flagged && b.flagged) return 1
+          return 0
+        }).slice(0, 4)
+
+        const noteTypeBadge = (type: string) => {
+          switch (type) {
+            case "Nursing Note": return "bg-blue-500/10 text-blue-600 dark:text-blue-400"
+            case "Provider Note": return "bg-purple-500/10 text-purple-600 dark:text-purple-400"
+            case "Social Work": return "bg-teal-500/10 text-teal-600 dark:text-teal-400"
+            case "Dietary": return "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+            default: return "bg-[var(--muted)]/60 text-[var(--muted-foreground)]"
+          }
+        }
+
+        return (
+          <GlassCard className="!p-4 space-y-3">
+            <CardHeader icon={FileEdit} title="Recent Clinical Notes" badgeCount={notes.length} badgeTone="neutral" />
+            <ul className="space-y-2.5">
+              {sorted.map((note) => (
+                <li key={note.id} className="flex items-start gap-2 text-xs">
+                  {note.flagged && <Sparkles className="mt-0.5 size-3 shrink-0 text-amber-500" />}
+                  {!note.flagged && <span className="mt-[5px] inline-block size-1.5 shrink-0 rounded-full bg-[var(--muted-foreground)]/30" />}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <Link href={`/residents/${note.residentId}`} className="font-medium text-[var(--primary)] hover:underline">
+                        {note.residentName}
+                      </Link>
+                      <span className="text-[var(--muted-foreground)]">Rm {note.room}</span>
+                      <span className={cn("inline-flex items-center rounded-full px-1.5 py-0.5 text-[0.6rem] font-medium", noteTypeBadge(note.noteType))}>
+                        {note.noteType}
+                      </span>
+                      <span className="ml-auto shrink-0 text-[0.65rem] text-[var(--muted-foreground)]">
+                        {note.author} &middot; {note.timestamp}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[var(--muted-foreground)] line-clamp-1">{note.snippet}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </GlassCard>
+        )
+      })()}
+
+      {/* 3c. Monitoring Row: Condition Watch | Hospital Returns | Labs Watch */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        {/* Condition Watch */}
+        {(data.conditionWatch?.items?.length ?? 0) > 0 && (
+          <GlassCard className="!p-4 space-y-3">
+            <CardHeader
+              icon={Activity}
+              title="Condition Watch"
+              badgeCount={data.conditionWatch!.items.filter((i) => i.trend === "worsening").length}
+              badgeTone="red"
+            />
+            <ul className="space-y-2.5">
+              {data.conditionWatch!.items.map((item) => (
+                <li key={item.id} className="space-y-0.5 text-xs">
+                  <div className="flex items-center gap-2">
+                    <Link href={`/residents/${item.residentId}`} className="font-medium text-[var(--primary)] hover:underline">
+                      {item.residentName}
+                    </Link>
+                    <span className="text-[var(--muted-foreground)]">Rm {item.room}</span>
+                    <span
+                      className={cn(
+                        "ml-auto inline-flex h-4 items-center rounded-full px-1.5 text-[0.6rem] font-semibold",
+                        item.trend === "worsening"
+                          ? "bg-red-500/15 text-red-600 dark:text-red-400"
+                          : item.trend === "stable"
+                            ? "bg-amber-400/15 text-amber-600 dark:text-amber-400"
+                            : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                      )}
+                    >
+                      {item.trend}
+                    </span>
+                  </div>
+                  <p className="text-[var(--foreground)]">{item.indicator}</p>
+                  {item.aiAlert && (
+                    <p className="italic text-[var(--muted-foreground)]">{item.aiAlert}</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </GlassCard>
+        )}
+
+        {/* Hospital Returns */}
+        {(data.hospitalReturns?.items?.length ?? 0) > 0 && (
+          <GlassCard className="!p-4 space-y-3">
+            <CardHeader icon={Building2} title="Hospital Returns" badgeCount={data.hospitalReturns!.items.length} badgeTone="neutral" />
+            {data.hospitalReturns!.items.map((item) => (
+              <div key={item.id} className="space-y-1.5 text-xs">
+                <div className="flex items-center gap-2">
+                  <Link href={`/residents/${item.residentId}`} className="font-medium text-[var(--primary)] hover:underline">
+                    {item.residentName}
+                  </Link>
+                  <span className="text-[var(--muted-foreground)]">Rm {item.room}</span>
+                  <span
+                    className={cn(
+                      "ml-auto inline-flex h-4 items-center rounded-full px-1.5 text-[0.6rem] font-semibold",
+                      item.followUpStatus === "On Track"
+                        ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                        : item.followUpStatus === "Needs Attention"
+                          ? "bg-amber-400/15 text-amber-600 dark:text-amber-400"
+                          : "bg-red-500/15 text-red-600 dark:text-red-400"
+                    )}
+                  >
+                    {item.followUpStatus}
+                  </span>
+                </div>
+                <p className="text-[var(--foreground)]">{item.diagnosis} &middot; returned {item.returnDate}</p>
+                <p className="text-[var(--muted-foreground)]">{item.daysSinceReturn} days since return</p>
+                <p className="text-[var(--muted-foreground)]">{item.nextAction}</p>
+              </div>
+            ))}
+          </GlassCard>
+        )}
+
+        {/* Labs Watch */}
+        {(data.labsWatch?.items?.length ?? 0) > 0 && (() => {
+          const labs = data.labsWatch!.items
+          const pendingCount = labs.filter((l) => l.status === "pending").length
+          const abnormalCount = labs.filter((l) => l.status === "abnormal" || l.status === "critical").length
+          // Show top 3 highest-signal items (abnormal/critical/pending, skip normal)
+          const actionable = labs.filter((l) => l.status !== "normal").slice(0, 3)
+
+          const labStatusBadge = (status: string) => {
+            switch (status) {
+              case "pending": return "bg-blue-500/10 text-blue-600 dark:text-blue-400"
+              case "abnormal": return "bg-amber-400/15 text-amber-600 dark:text-amber-400"
+              case "critical": return "bg-red-500/15 text-red-600 dark:text-red-400"
+              case "normal": return "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+              default: return "bg-[var(--muted)]/60 text-[var(--muted-foreground)]"
+            }
+          }
+
+          return (
+            <GlassCard className="!p-4 space-y-3">
+              <CardHeader icon={TestTubes} title="Labs Watch" badgeCount={pendingCount + abnormalCount} badgeTone={abnormalCount > 0 ? "amber" : "neutral"} />
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <MiniStat value={pendingCount} label="pending" />
+                <MiniStat value={abnormalCount} label="abnormal" tone="amber" />
+              </div>
+              <ul className="space-y-2.5">
+                {actionable.map((item) => (
+                  <li key={item.id} className="space-y-0.5 text-xs">
+                    <div className="flex items-center gap-2">
+                      <Link href={`/residents/${item.residentId}`} className="font-medium text-[var(--primary)] hover:underline">
+                        {item.residentName}
+                      </Link>
+                      <span className="text-[var(--muted-foreground)]">{item.testName}</span>
+                      <span
+                        className={cn(
+                          "ml-auto inline-flex h-4 items-center rounded-full px-1.5 text-[0.6rem] font-semibold",
+                          labStatusBadge(item.status)
+                        )}
+                      >
+                        {item.status}
+                      </span>
+                    </div>
+                    {item.flagNote && (
+                      <p className="text-[var(--muted-foreground)]">{item.flagNote}</p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </GlassCard>
+          )
+        })()}
+      </div>
+
+      {/* 4. High-Risk Residents */}
+      <GlassCard className="!p-4 space-y-3">
+        <div className="flex items-center gap-2">
+          <ShieldAlert className="size-4 text-[var(--muted-foreground)]" />
+          <span className="text-sm font-semibold text-[var(--foreground)]">High-Risk Residents</span>
+          <span
+            className={cn(
+              "ml-auto inline-flex h-5 items-center rounded-full px-1.5 text-[0.65rem] font-semibold tabular-nums",
+              criticalHighRisk > 0
+                ? "bg-red-500/15 text-red-600 dark:text-red-400"
+                : "bg-[var(--muted)]/60 text-[var(--muted-foreground)]"
+            )}
+          >
+            {criticalHighRisk} critical
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {data.highRiskResidents.items.map((resident) => (
+            <div
+              key={resident.id}
+              className="space-y-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)]/40 p-3"
+            >
+              <div className="flex items-center gap-2">
+                <Link
+                  href={`/residents/${resident.residentId}`}
+                  className="text-sm font-semibold text-[var(--primary)] hover:underline"
+                >
+                  {resident.name}
+                </Link>
+                <Badge variant="outline" className="ml-auto h-4 px-1.5 text-[0.6rem]">
+                  {resident.room}
+                </Badge>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <span
+                  className={cn(
+                    "inline-block size-1.5 rounded-full",
+                    resident.severity === "critical" ? "bg-red-500" : "bg-amber-400"
+                  )}
+                />
+                <span className="text-[0.65rem] font-medium text-[var(--muted-foreground)]">
+                  {resident.severity === "critical" ? "Critical" : "Elevated"}
+                </span>
+              </div>
+
+              <p className="text-xs text-[var(--muted-foreground)] line-clamp-2">
+                {resident.riskReason}
+              </p>
+
+              <div className="flex flex-wrap gap-1 pt-0.5">
+                {resident.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className={cn(
+                      "inline-flex items-center rounded-full px-1.5 py-0.5 text-[0.6rem] font-medium",
+                      tagColor(tag)
+                    )}
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
       </GlassCard>
 
-      {/* Bottom Row */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {/* Upcoming Assessments */}
-        <GlassCard>
-          <div className="mb-4 flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-foreground">Upcoming Assessments</h3>
-            <Badge variant="secondary" className="text-xs">
-              {upcomingAssessments.length} upcoming
-            </Badge>
-          </div>
-          <div className="space-y-2">
-            {upcomingAssessments.map((assessment) => (
-              <div
-                key={assessment.id}
-                className="flex items-center gap-3 rounded-lg border border-border/50 p-3 transition-colors hover:bg-muted/50"
-              >
-                <div className="flex size-8 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-                  {assessment.resident.split(" ").map(n => n[0]).join("")}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-foreground truncate">{assessment.resident}</p>
-                  <p className="text-xs text-muted-foreground">{assessment.type} · {assessment.dueDate}</p>
-                </div>
-                <Badge
-                  variant="secondary"
-                  className={
-                    assessment.status === "Due Today"
-                      ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
-                      : assessment.status === "Due Soon"
-                        ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
-                        : "bg-[#76FB91]/10 text-[#76FB91] dark:text-[#76FB91]"
-                  }
-                >
-                  {assessment.status}
-                </Badge>
-              </div>
-            ))}
-          </div>
-        </GlassCard>
+      {/* 5. Shift Handoff */}
+      <GlassCard className="!p-4 space-y-2.5">
+        <div className="flex items-center gap-2">
+          <ArrowRightLeft className="size-4 text-[var(--muted-foreground)]" />
+          <span className="text-sm font-semibold text-[var(--foreground)]">Shift Handoff</span>
+          <Badge variant="outline" className="ml-auto h-4 px-1.5 text-[0.6rem]">
+            {data.clinicalHandoff.shiftName}
+          </Badge>
+        </div>
 
-        {/* Recent Incidents */}
-        <GlassCard>
-          <div className="mb-4 flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-foreground">Recent Incidents</h3>
-            <Badge variant="secondary" className="text-xs">
-              {recentIncidents.length} this month
-            </Badge>
-          </div>
-          <div className="space-y-2">
-            {recentIncidents.map((incident) => (
-              <div
-                key={incident.id}
-                className="flex items-center gap-3 rounded-lg border border-border/50 p-3 transition-colors hover:bg-muted/50"
-              >
-                <div className="mt-0.5">
-                  <div
-                    className={`size-2 rounded-full ${
-                      incident.severity === "Medium"
-                        ? "bg-amber-500"
-                        : incident.severity === "High"
-                          ? "bg-red-500 animate-pulse"
-                          : "bg-neutral-400"
-                    }`}
-                  />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-foreground truncate">{incident.resident}</p>
-                  <p className="text-xs text-muted-foreground">{incident.type} · {incident.date}</p>
-                </div>
-                <Badge
-                  variant="secondary"
-                  className={
-                    incident.severity === "High"
-                      ? "bg-red-500/10 text-red-600 dark:text-red-400"
-                      : incident.severity === "Medium"
-                        ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
-                        : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                  }
-                >
-                  {incident.severity}
-                </Badge>
-              </div>
-            ))}
-          </div>
-          <div className="mt-4 flex justify-end">
-            <Button variant="ghost" size="xs" className="gap-1 text-primary">
-              View All Incidents <ArrowRight className="size-3" />
-            </Button>
-          </div>
-        </GlassCard>
-      </div>
+        <ul className="space-y-1.5">
+          {data.clinicalHandoff.items.map((item) => (
+            <li key={item.id} className="flex items-start gap-2 text-xs text-[var(--foreground)]">
+              <span
+                className="mt-[5px] inline-block size-1.5 shrink-0 rounded-full"
+                style={{ backgroundColor: item.color }}
+              />
+              <span className="leading-relaxed">{item.text}</span>
+            </li>
+          ))}
+        </ul>
+
+        <p className="text-[0.65rem] text-[var(--muted-foreground)]">
+          Prepared by {data.clinicalHandoff.preparedBy}
+        </p>
+      </GlassCard>
     </div>
   )
 }

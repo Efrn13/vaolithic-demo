@@ -1,5 +1,6 @@
 "use client"
 
+import React from "react"
 import { usePathname } from "next/navigation"
 import Link from "next/link"
 import {
@@ -11,8 +12,10 @@ import {
   Command,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { useRole } from "@/providers/role-provider"
+import { useCommunity } from "@/providers/community-provider"
+import { getResident } from "@/data/residents"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import {
   Breadcrumb,
   BreadcrumbList,
@@ -34,7 +37,7 @@ interface TopbarProps {
   onToggleAI: () => void
 }
 
-function generateBreadcrumbs(pathname: string) {
+function generateBreadcrumbs(pathname: string, communityId: string) {
   const segments = pathname.split("/").filter(Boolean)
   if (segments.length === 0) return []
 
@@ -42,12 +45,20 @@ function generateBreadcrumbs(pathname: string) {
     const href = "/" + segments.slice(0, index + 1).join("/")
     // Try to find a matching nav item for a nicer label
     const navItem = allNavItems.find((item) => item.href === href)
-    const label = navItem
-      ? navItem.label
-      : segment
-          .split("-")
-          .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-          .join(" ")
+
+    let label: string
+    if (navItem) {
+      label = navItem.label
+    } else if (segments[index - 1] === "residents" && segment.startsWith("r-")) {
+      // Resolve resident ID to name
+      const resident = getResident(communityId, segment)
+      label = resident ? `${resident.firstName} ${resident.lastName}` : segment
+    } else {
+      label = segment
+        .split("-")
+        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+        .join(" ")
+    }
 
     return {
       label,
@@ -63,7 +74,9 @@ export function Topbar({
   onToggleAI,
 }: TopbarProps) {
   const pathname = usePathname()
-  const breadcrumbs = generateBreadcrumbs(pathname)
+  const { currentUser } = useRole()
+  const { currentCommunity } = useCommunity()
+  const breadcrumbs = generateBreadcrumbs(pathname, currentCommunity.id)
 
   return (
     <header
@@ -101,16 +114,18 @@ export function Topbar({
           <Breadcrumb>
             <BreadcrumbList className="text-sm">
               {breadcrumbs.map((crumb, index) => (
-                <BreadcrumbItem key={crumb.href}>
+                <React.Fragment key={crumb.href}>
                   {index > 0 && <BreadcrumbSeparator />}
-                  {crumb.isLast ? (
-                    <BreadcrumbPage className="font-semibold text-[var(--foreground)]">{crumb.label}</BreadcrumbPage>
-                  ) : (
-                    <BreadcrumbLink render={<Link href={crumb.href} />} className="text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
-                      {crumb.label}
-                    </BreadcrumbLink>
-                  )}
-                </BreadcrumbItem>
+                  <BreadcrumbItem>
+                    {crumb.isLast ? (
+                      <BreadcrumbPage className="font-semibold text-[var(--foreground)]">{crumb.label}</BreadcrumbPage>
+                    ) : (
+                      <BreadcrumbLink render={<Link href={crumb.href} />} className="text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+                        {crumb.label}
+                      </BreadcrumbLink>
+                    )}
+                  </BreadcrumbItem>
+                </React.Fragment>
               ))}
             </BreadcrumbList>
           </Breadcrumb>
@@ -173,11 +188,14 @@ export function Topbar({
           />
           <TooltipContent side="bottom">AI Assistant</TooltipContent>
         </Tooltip>
-        <div className="ml-1 flex items-center gap-2 rounded-full bg-[var(--accent)] pl-1 pr-2 py-1">
+        {/* Profile chip — static identity */}
+        <div className="ml-1 flex items-center gap-1.5 rounded-full bg-[var(--accent)] pl-1 pr-2.5 py-1">
           <div className="flex size-7 items-center justify-center rounded-full bg-[var(--primary-dark)] text-[0.65rem] font-semibold text-white">
-            SC
+            {currentUser.initials}
           </div>
-          <span className="hidden text-sm font-medium text-[var(--foreground)] sm:inline">Andr</span>
+          <span className="hidden text-sm font-medium text-[var(--foreground)] sm:inline">
+            {currentUser.name.split(" ")[0]}
+          </span>
         </div>
       </div>
     </header>

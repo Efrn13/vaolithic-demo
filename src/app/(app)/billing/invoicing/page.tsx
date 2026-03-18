@@ -26,16 +26,16 @@ interface Invoice {
 }
 
 const invoices: Invoice[] = [
-  { id: "INV-2025-001", resident: "Margaret Johnson", amount: 6_850, issueDate: "Jan 1, 2025", dueDate: "Jan 15, 2025", status: "Paid", payer: "Private Pay" },
-  { id: "INV-2025-002", resident: "Robert Williams", amount: 4_200, issueDate: "Jan 1, 2025", dueDate: "Jan 15, 2025", status: "Sent", payer: "Medicare" },
-  { id: "INV-2025-003", resident: "Eleanor Davis", amount: 7_500, issueDate: "Jan 1, 2025", dueDate: "Jan 15, 2025", status: "Paid", payer: "Private Pay" },
-  { id: "INV-2025-004", resident: "Harold Martinez", amount: 3_150, issueDate: "Jan 1, 2025", dueDate: "Jan 15, 2025", status: "Overdue", payer: "Medicaid" },
-  { id: "INV-2025-005", resident: "Dorothy Chen", amount: 5_800, issueDate: "Jan 1, 2025", dueDate: "Jan 15, 2025", status: "Paid", payer: "LTC Insurance" },
-  { id: "INV-2025-006", resident: "James Thompson", amount: 6_200, issueDate: "Jan 1, 2025", dueDate: "Jan 15, 2025", status: "Draft", payer: "Private Pay" },
-  { id: "INV-2025-007", resident: "Patricia Brown", amount: 4_800, issueDate: "Jan 1, 2025", dueDate: "Jan 15, 2025", status: "Sent", payer: "Medicare" },
-  { id: "INV-2025-008", resident: "George Wilson", amount: 3_950, issueDate: "Jan 1, 2025", dueDate: "Jan 15, 2025", status: "Overdue", payer: "Medicaid" },
-  { id: "INV-2025-009", resident: "Betty Anderson", amount: 7_100, issueDate: "Jan 1, 2025", dueDate: "Jan 15, 2025", status: "Paid", payer: "Private Pay" },
-  { id: "INV-2025-010", resident: "William Taylor", amount: 5_450, issueDate: "Jan 1, 2025", dueDate: "Jan 15, 2025", status: "Draft", payer: "LTC Insurance" },
+  { id: "INV-2026-301", resident: "Edward Kim", amount: 5_100, issueDate: "Mar 1, 2026", dueDate: "Mar 15, 2026", status: "Paid", payer: "Private Pay" },
+  { id: "INV-2026-302", resident: "Eleanor Vance", amount: 5_200, issueDate: "Mar 1, 2026", dueDate: "Mar 15, 2026", status: "Paid", payer: "Private Pay" },
+  { id: "INV-2026-303", resident: "Virginia Delgado", amount: 5_100, issueDate: "Mar 1, 2026", dueDate: "Mar 15, 2026", status: "Paid", payer: "Private Pay" },
+  { id: "INV-2026-304", resident: "Robert Garcia", amount: 5_800, issueDate: "Mar 1, 2026", dueDate: "Mar 15, 2026", status: "Sent", payer: "Medicare" },
+  { id: "INV-2026-305", resident: "Donald Washington", amount: 6_200, issueDate: "Mar 1, 2026", dueDate: "Mar 15, 2026", status: "Sent", payer: "Medicaid" },
+  { id: "INV-2026-306", resident: "Dorothy Campbell", amount: 7_500, issueDate: "Mar 1, 2026", dueDate: "Mar 15, 2026", status: "Paid", payer: "Private Pay" },
+  { id: "INV-2026-307", resident: "Harold Mitchell", amount: 7_800, issueDate: "Mar 1, 2026", dueDate: "Mar 15, 2026", status: "Sent", payer: "LTC Insurance" },
+  { id: "INV-2026-308", resident: "Margaret Thompson", amount: 5_400, issueDate: "Mar 1, 2026", dueDate: "Mar 15, 2026", status: "Paid", payer: "LTC Insurance" },
+  { id: "INV-2026-309", resident: "Frances Kowalski", amount: 8_200, issueDate: "Mar 1, 2026", dueDate: "Mar 15, 2026", status: "Overdue", payer: "Medicare" },
+  { id: "INV-2026-310", resident: "Arthur Johansson", amount: 8_200, issueDate: "Mar 1, 2026", dueDate: "Mar 15, 2026", status: "Overdue", payer: "Private Pay" },
 ]
 
 const filters: ("All" | InvoiceStatus)[] = ["All", "Draft", "Sent", "Paid", "Overdue"]

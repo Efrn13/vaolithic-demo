@@ -4,7 +4,7 @@ import { useState, useMemo } from "react"
 import Link from "next/link"
 import { useCommunity } from "@/providers/community-provider"
 import { getResidents } from "@/data/residents"
-import { formatCurrency } from "@/lib/formatters"
+import { getAllResidentClinicalSignals, type ResidentClinicalSignals } from "@/data/resident-clinical-signals"
 import { PageHeader } from "@/components/shared/page-header"
 import { StatCard } from "@/components/shared/stat-card"
 import { GlassCard } from "@/components/shared/glass-card"
@@ -22,31 +22,56 @@ import {
 import {
   Users,
   Search,
-  Home,
-  Brain,
-  HeartPulse,
-  Stethoscope,
   ArrowRight,
   UserPlus,
   Filter,
+  ShieldAlert,
+  ClipboardCheck,
+  AlertTriangle,
+  ArrowUpDown,
 } from "lucide-react"
 
-type CareFilter = "All" | "IL" | "AL" | "MC" | "SNF"
+/* ------------------------------------------------------------------ */
+/*  Types                                                              */
+/* ------------------------------------------------------------------ */
 
-const careLevelShortMap: Record<string, CareFilter> = {
+type ResidentFilter = "All" | "IL" | "AL" | "MC" | "High Risk" | "Open Work"
+type SortOption = "name" | "acuity" | "fall-risk" | "open-work"
+
+/* ------------------------------------------------------------------ */
+/*  Lookup maps                                                        */
+/* ------------------------------------------------------------------ */
+
+const careLevelShortMap: Record<string, "IL" | "AL" | "MC"> = {
   "Independent Living": "IL",
   "Assisted Living": "AL",
   "Memory Care": "MC",
-  "Skilled Nursing": "SNF",
 }
 
-const careLevelLabelMap: Record<CareFilter, string> = {
-  All: "All Levels",
-  IL: "Independent Living",
-  AL: "Assisted Living",
-  MC: "Memory Care",
-  SNF: "Skilled Nursing",
+const acuityOrder: Record<string, number> = { High: 0, Medium: 1, Low: 2 }
+const fallRiskOrder: Record<string, number> = { High: 0, Moderate: 1, Low: 2 }
+
+const acuityColors: Record<string, string> = {
+  Low: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+  Medium: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  High: "bg-red-500/15 text-red-700 dark:text-red-400",
 }
+
+const fallRiskDotColor: Record<string, string> = {
+  Low: "bg-emerald-500",
+  Moderate: "bg-amber-500",
+  High: "bg-red-500",
+}
+
+const flagColors: Record<string, string> = {
+  critical: "bg-red-500/15 text-red-700 dark:text-red-400",
+  warning: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  info: "bg-blue-500/15 text-blue-700 dark:text-blue-400",
+}
+
+/* ------------------------------------------------------------------ */
+/*  Badge helpers                                                      */
+/* ------------------------------------------------------------------ */
 
 function getCareLevelBadgeClasses(careLevel: string): string {
   switch (careLevel) {
@@ -56,8 +81,6 @@ function getCareLevelBadgeClasses(careLevel: string): string {
       return "bg-violet-500/10 text-violet-700 dark:text-violet-400 border-violet-500/20"
     case "Memory Care":
       return "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20"
-    case "Skilled Nursing":
-      return "bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20"
     default:
       return "bg-muted text-muted-foreground"
   }
@@ -95,49 +118,170 @@ function getStatusDot(status: string): string {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/*  Page Component                                                     */
+/* ------------------------------------------------------------------ */
+
 export default function ResidentsPage() {
   const { currentCommunity } = useCommunity()
   const residents = getResidents(currentCommunity.id)
 
+  const allSignals = useMemo(
+    () => getAllResidentClinicalSignals(currentCommunity.id),
+    [currentCommunity.id]
+  )
+
   const [searchQuery, setSearchQuery] = useState("")
-  const [careFilter, setCareFilter] = useState<CareFilter>("All")
+  const [activeFilter, setActiveFilter] = useState<ResidentFilter>("All")
+  const [sortOption, setSortOption] = useState<SortOption>("name")
 
-  const filteredResidents = useMemo(() => {
-    return residents.filter((resident) => {
-      const fullName = `${resident.firstName} ${resident.lastName}`.toLowerCase()
-      const matchesSearch = searchQuery === "" || fullName.includes(searchQuery.toLowerCase())
+  /* ---------- Derived counts for stat cards ----------------------- */
 
-      const residentShort = careLevelShortMap[resident.careLevel] ?? "IL"
-      const matchesCare = careFilter === "All" || residentShort === careFilter
-
-      return matchesSearch && matchesCare
-    })
-  }, [residents, searchQuery, careFilter])
-
-  const counts = useMemo(() => {
+  const stats = useMemo(() => {
     const total = residents.length
+    const active = residents.filter((r) => r.status === "Active").length
+
+    let highRiskCount = 0
+    let criticalCount = 0
+    let totalOverdue = 0
+    let totalDueToday = 0
+    let totalOpenWork = 0
+    let residentsWithOpenWork = 0
+
+    allSignals.forEach((signals) => {
+      if (signals.isHighRisk) {
+        highRiskCount++
+        if (signals.highRiskSeverity === "critical") criticalCount++
+      }
+      totalOverdue += signals.overdueAssessments
+      totalDueToday += signals.assessmentsDueToday
+      totalOpenWork += signals.openClinicalWorkCount
+      if (signals.openClinicalWorkCount > 0) residentsWithOpenWork++
+    })
+
+    return {
+      total,
+      active,
+      highRiskCount,
+      criticalCount,
+      assessmentsDue: totalOverdue + totalDueToday,
+      assessmentsOverdue: totalOverdue,
+      totalOpenWork,
+      residentsWithOpenWork,
+    }
+  }, [residents, allSignals])
+
+  /* ---------- Care level counts for filter badges ----------------- */
+
+  const careCounts = useMemo(() => {
     const il = residents.filter((r) => r.careLevel === "Independent Living").length
     const al = residents.filter((r) => r.careLevel === "Assisted Living").length
     const mc = residents.filter((r) => r.careLevel === "Memory Care").length
-    const snf = residents.filter((r) => r.careLevel === "Skilled Nursing").length
-    const active = residents.filter((r) => r.status === "Active").length
-    const hospital = residents.filter((r) => r.status === "Hospital").length
-    return { total, il, al, mc, snf, active, hospital }
+    return { il, al, mc }
   }, [residents])
 
-  const filterOptions: CareFilter[] = ["All", "IL", "AL", "MC", "SNF"]
+  /* ---------- Filter + Sort --------------------------------------- */
+
+  const filteredAndSorted = useMemo(() => {
+    // 1. Filter
+    const filtered = residents.filter((resident) => {
+      const fullName = `${resident.firstName} ${resident.lastName}`.toLowerCase()
+      const matchesSearch =
+        searchQuery === "" || fullName.includes(searchQuery.toLowerCase())
+
+      if (!matchesSearch) return false
+
+      const residentShort = careLevelShortMap[resident.careLevel] ?? "IL"
+      const signals = allSignals.get(resident.id)
+
+      switch (activeFilter) {
+        case "All":
+          return true
+        case "IL":
+        case "AL":
+        case "MC":
+          return residentShort === activeFilter
+        case "High Risk":
+          return signals?.isHighRisk === true
+        case "Open Work":
+          return (signals?.openClinicalWorkCount ?? 0) > 0
+        default:
+          return true
+      }
+    })
+
+    // 2. Sort
+    const sorted = [...filtered].sort((a, b) => {
+      const sigA = allSignals.get(a.id)
+      const sigB = allSignals.get(b.id)
+
+      switch (sortOption) {
+        case "name":
+          return a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName)
+        case "acuity":
+          return (acuityOrder[a.acuityLevel] ?? 2) - (acuityOrder[b.acuityLevel] ?? 2)
+        case "fall-risk":
+          return (fallRiskOrder[a.fallRisk] ?? 2) - (fallRiskOrder[b.fallRisk] ?? 2)
+        case "open-work":
+          return (sigB?.openClinicalWorkCount ?? 0) - (sigA?.openClinicalWorkCount ?? 0)
+        default:
+          return 0
+      }
+    })
+
+    return sorted
+  }, [residents, searchQuery, activeFilter, sortOption, allSignals])
+
+  /* ---------- Filter & sort options ------------------------------- */
+
+  const filterOptions: ResidentFilter[] = [
+    "All",
+    "IL",
+    "AL",
+    "MC",
+    "High Risk",
+    "Open Work",
+  ]
+
+  const sortOptions: { value: SortOption; label: string }[] = [
+    { value: "name", label: "Name" },
+    { value: "acuity", label: "Acuity" },
+    { value: "fall-risk", label: "Fall Risk" },
+    { value: "open-work", label: "Open Work" },
+  ]
+
+  function getFilterCount(filter: ResidentFilter): number | undefined {
+    switch (filter) {
+      case "IL":
+        return careCounts.il
+      case "AL":
+        return careCounts.al
+      case "MC":
+        return careCounts.mc
+      case "High Risk":
+        return stats.highRiskCount
+      case "Open Work":
+        return stats.residentsWithOpenWork
+      default:
+        return undefined
+    }
+  }
+
+  /* ---------------------------------------------------------------- */
+  /*  Render                                                           */
+  /* ---------------------------------------------------------------- */
 
   return (
     <div className="space-y-6 p-6">
       {/* Header */}
       <PageHeader
         title="Residents"
-        description={`${counts.total} residents at ${currentCommunity.name}`}
+        description={currentCommunity.name}
       >
         <div className="flex items-center gap-2">
-          <Badge variant="secondary" className="gap-1">
+          <Badge variant="secondary" className="gap-1 text-xs">
             <div className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            {counts.active} Active
+            {stats.active} Active of {stats.total} on roster
           </Badge>
           <Button variant="default" size="sm">
             <UserPlus className="size-3.5 mr-1.5" />
@@ -146,41 +290,35 @@ export default function ResidentsPage() {
         </div>
       </PageHeader>
 
-      {/* Stat Cards Row */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      {/* Clinical Summary Stat Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          title="Total Residents"
-          value={counts.total}
-          subtitle={`${counts.active} active`}
+          title="Clinical Roster"
+          value={stats.total}
+          subtitle={`${stats.active} active · of 46 total census`}
           icon={<Users className="size-5" />}
         />
         <StatCard
-          title="Independent Living"
-          value={counts.il}
-          subtitle="IL residents"
-          icon={<Home className="size-5" />}
+          title="High Risk"
+          value={stats.highRiskCount}
+          subtitle={`${stats.criticalCount} critical`}
+          icon={<ShieldAlert className="size-5" />}
         />
         <StatCard
-          title="Assisted Living"
-          value={counts.al}
-          subtitle="AL residents"
-          icon={<HeartPulse className="size-5" />}
+          title="Assessments Due"
+          value={stats.assessmentsDue}
+          subtitle={`${stats.assessmentsOverdue} overdue`}
+          icon={<ClipboardCheck className="size-5" />}
         />
         <StatCard
-          title="Memory Care"
-          value={counts.mc}
-          subtitle="MC residents"
-          icon={<Brain className="size-5" />}
-        />
-        <StatCard
-          title="Skilled Nursing"
-          value={counts.snf}
-          subtitle="SNF residents"
-          icon={<Stethoscope className="size-5" />}
+          title="Open Clinical Work"
+          value={stats.totalOpenWork}
+          subtitle={`across ${stats.residentsWithOpenWork} residents`}
+          icon={<AlertTriangle className="size-5" />}
         />
       </div>
 
-      {/* Search and Filter Bar */}
+      {/* Search, Filter, and Sort Bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative w-full max-w-sm">
           <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -192,26 +330,48 @@ export default function ResidentsPage() {
             className="pl-9"
           />
         </div>
-        <div className="flex items-center gap-1.5">
-          <Filter className="size-3.5 text-muted-foreground mr-1" />
-          {filterOptions.map((filter) => (
-            <button
-              key={filter}
-              onClick={() => setCareFilter(filter)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
-                careFilter === filter
-                  ? "bg-primary text-primary-foreground shadow-sm"
-                  : "bg-secondary/50 text-muted-foreground hover:bg-secondary hover:text-foreground"
-              }`}
-            >
-              {filter}
-              {filter !== "All" && (
-                <span className="ml-1 opacity-70">
-                  {filter === "IL" ? counts.il : filter === "AL" ? counts.al : filter === "MC" ? counts.mc : counts.snf}
-                </span>
-              )}
-            </button>
-          ))}
+        <div className="flex items-center gap-3 flex-wrap">
+          {/* Filter pills */}
+          <div className="flex items-center gap-1.5">
+            <Filter className="size-3.5 text-muted-foreground mr-1" />
+            {filterOptions.map((filter) => {
+              const count = getFilterCount(filter)
+              return (
+                <button
+                  key={filter}
+                  onClick={() => setActiveFilter(filter)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
+                    activeFilter === filter
+                      ? "bg-primary text-primary-foreground shadow-sm"
+                      : "bg-secondary/50 text-muted-foreground hover:bg-secondary hover:text-foreground"
+                  }`}
+                >
+                  {filter}
+                  {count !== undefined && (
+                    <span className="ml-1 opacity-70">{count}</span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+
+          {/* Sort pills */}
+          <div className="flex items-center gap-1.5">
+            <ArrowUpDown className="size-3.5 text-muted-foreground mr-1" />
+            {sortOptions.map((opt) => (
+              <button
+                key={opt.value}
+                onClick={() => setSortOption(opt.value)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
+                  sortOption === opt.value
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "bg-secondary/50 text-muted-foreground hover:bg-secondary hover:text-foreground"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -223,24 +383,24 @@ export default function ResidentsPage() {
               <TableHead className="pl-6">Resident</TableHead>
               <TableHead>Room</TableHead>
               <TableHead>Care Level</TableHead>
+              <TableHead>Acuity / Risk</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead>Primary Diagnosis</TableHead>
-              <TableHead>Physician</TableHead>
-              <TableHead className="text-right">Monthly Rate</TableHead>
+              <TableHead>Clinical Signals</TableHead>
               <TableHead className="pr-6 text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filteredResidents.length === 0 ? (
+            {filteredAndSorted.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="h-32 text-center text-muted-foreground">
+                <TableCell colSpan={7} className="h-32 text-center text-muted-foreground">
                   <div className="flex flex-col items-center gap-2">
                     <Users className="size-8 text-muted-foreground/50" />
                     <p className="text-sm">No residents found matching your criteria.</p>
                     <button
                       onClick={() => {
                         setSearchQuery("")
-                        setCareFilter("All")
+                        setActiveFilter("All")
+                        setSortOption("name")
                       }}
                       className="text-xs text-primary hover:underline"
                     >
@@ -250,18 +410,19 @@ export default function ResidentsPage() {
                 </TableCell>
               </TableRow>
             ) : (
-              filteredResidents.map((resident) => {
+              filteredAndSorted.map((resident) => {
                 const initials = `${resident.firstName.charAt(0)}${resident.lastName.charAt(0)}`
                 const shortCare = careLevelShortMap[resident.careLevel] ?? "IL"
-                const primaryDiagnosis = resident.diagnoses[0] ?? "N/A"
-                const statusLabel = resident.status === "LOA" ? "On Leave" : resident.status
+                const statusLabel =
+                  resident.status === "LOA" ? "On Leave" : resident.status
+                const signals = allSignals.get(resident.id)
 
                 return (
                   <TableRow
                     key={resident.id}
                     className="group cursor-pointer border-border/30 transition-colors hover:bg-primary/[0.03]"
                   >
-                    {/* Name with Avatar */}
+                    {/* Resident Name with Avatar */}
                     <TableCell className="pl-6">
                       <Link
                         href={`/residents/${resident.id}/overview`}
@@ -301,6 +462,25 @@ export default function ResidentsPage() {
                       </span>
                     </TableCell>
 
+                    {/* Acuity / Risk */}
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <Badge
+                          className={`text-[0.6rem] h-4 border-0 ${
+                            acuityColors[resident.acuityLevel]
+                          }`}
+                        >
+                          {resident.acuityLevel}
+                        </Badge>
+                        <span
+                          className={`size-1.5 rounded-full ${
+                            fallRiskDotColor[resident.fallRisk]
+                          }`}
+                          title={`Fall Risk: ${resident.fallRisk}`}
+                        />
+                      </div>
+                    </TableCell>
+
                     {/* Status Badge */}
                     <TableCell>
                       <span
@@ -308,36 +488,28 @@ export default function ResidentsPage() {
                           resident.status
                         )}`}
                       >
-                        <span className={`size-1.5 rounded-full ${getStatusDot(resident.status)}`} />
+                        <span
+                          className={`size-1.5 rounded-full ${getStatusDot(
+                            resident.status
+                          )}`}
+                        />
                         {statusLabel}
                       </span>
                     </TableCell>
 
-                    {/* Primary Diagnosis */}
+                    {/* Clinical Signals */}
                     <TableCell>
-                      <span className="text-sm text-muted-foreground">
-                        {primaryDiagnosis}
-                      </span>
-                    </TableCell>
-
-                    {/* Physician */}
-                    <TableCell>
-                      <span className="text-sm text-muted-foreground">
-                        {resident.primaryPhysician}
-                      </span>
-                    </TableCell>
-
-                    {/* Monthly Rate */}
-                    <TableCell className="text-right">
-                      <span className="text-sm font-medium font-mono text-foreground">
-                        {formatCurrency(resident.monthlyRate)}
-                      </span>
+                      <ClinicalSignalsCell signals={signals} />
                     </TableCell>
 
                     {/* Actions */}
                     <TableCell className="pr-6 text-right">
                       <Link href={`/residents/${resident.id}/overview`}>
-                        <Button variant="ghost" size="icon-xs" className="opacity-0 group-hover:opacity-100 transition-opacity">
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          className="opacity-0 group-hover:opacity-100 transition-opacity"
+                        >
                           <ArrowRight className="size-3.5" />
                         </Button>
                       </Link>
@@ -350,10 +522,10 @@ export default function ResidentsPage() {
         </Table>
 
         {/* Table Footer */}
-        {filteredResidents.length > 0 && (
+        {filteredAndSorted.length > 0 && (
           <div className="flex items-center justify-between border-t border-border/50 px-6 py-3">
             <p className="text-xs text-muted-foreground">
-              Showing {filteredResidents.length} of {residents.length} residents
+              Showing {filteredAndSorted.length} of {residents.length} on clinical roster
             </p>
             <div className="flex items-center gap-4 text-xs text-muted-foreground">
               <span className="flex items-center gap-1.5">
@@ -373,5 +545,57 @@ export default function ResidentsPage() {
         )}
       </GlassCard>
     </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/*  Clinical Signals Cell                                              */
+/* ------------------------------------------------------------------ */
+
+function ClinicalSignalsCell({
+  signals,
+}: {
+  signals: ResidentClinicalSignals | undefined
+}) {
+  if (!signals) {
+    return <span className="text-xs text-muted-foreground/60">&mdash;</span>
+  }
+
+  const flags = signals.priorityFlags
+  const openWork = signals.openClinicalWorkCount
+
+  // No flags and no open work: stable
+  if (flags.length === 0 && openWork === 0) {
+    return <span className="text-xs text-muted-foreground/60">Stable</span>
+  }
+
+  // Has priority flags
+  if (flags.length > 0) {
+    const firstFlag = flags[0]
+    const remainingCount = flags.length - 1
+
+    return (
+      <div className="flex items-center gap-1.5">
+        <span
+          className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[0.6rem] font-medium ${
+            flagColors[firstFlag.severity] ?? ""
+          }`}
+        >
+          {firstFlag.label}
+        </span>
+        {remainingCount > 0 && (
+          <span className="inline-flex items-center justify-center rounded-full bg-muted px-1.5 py-0.5 text-[0.6rem] font-medium text-muted-foreground">
+            +{remainingCount}
+          </span>
+        )}
+      </div>
+    )
+  }
+
+  // No flags but has open work
+  return (
+    <span className="text-[0.65rem] text-muted-foreground">
+      {openWork} open item{openWork !== 1 ? "s" : ""}
+    </span>
   )
 }

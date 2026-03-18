@@ -31,14 +31,14 @@ interface Claim {
 }
 
 const claims: Claim[] = [
-  { id: "CLM-4501", resident: "Margaret Johnson", payer: "Medicare", amount: 4_200, submitDate: "Jan 2, 2025", status: "Approved", aiScrubScore: 98 },
-  { id: "CLM-4502", resident: "Robert Williams", payer: "Medicare", amount: 3_800, submitDate: "Jan 2, 2025", status: "Pending", aiScrubScore: 94 },
-  { id: "CLM-4503", resident: "Harold Martinez", payer: "Medicaid", amount: 3_150, submitDate: "Jan 1, 2025", status: "Denied", aiScrubScore: 72 },
-  { id: "CLM-4504", resident: "Patricia Brown", payer: "Medicare", amount: 5_600, submitDate: "Jan 1, 2025", status: "Approved", aiScrubScore: 97 },
-  { id: "CLM-4505", resident: "George Wilson", payer: "Medicaid", amount: 2_900, submitDate: "Dec 30, 2024", status: "In Review", aiScrubScore: 88 },
-  { id: "CLM-4506", resident: "Betty Anderson", payer: "Medicare", amount: 4_100, submitDate: "Dec 29, 2024", status: "Approved", aiScrubScore: 96 },
-  { id: "CLM-4507", resident: "William Taylor", payer: "LTC Insurance", amount: 5_450, submitDate: "Dec 28, 2024", status: "Pending", aiScrubScore: 91 },
-  { id: "CLM-4508", resident: "Dorothy Chen", payer: "Medicare", amount: 3_750, submitDate: "Dec 27, 2024", status: "Approved", aiScrubScore: 99 },
+  { id: "CLM-6201", resident: "Robert Garcia", payer: "Medicare", amount: 5_800, submitDate: "Mar 5, 2026", status: "Pending", aiScrubScore: 94 },
+  { id: "CLM-6202", resident: "Donald Washington", payer: "Medicaid", amount: 6_200, submitDate: "Mar 3, 2026", status: "Pending", aiScrubScore: 96 },
+  { id: "CLM-6203", resident: "Frances Kowalski", payer: "Medicare", amount: 2_000, submitDate: "Feb 28, 2026", status: "Denied", aiScrubScore: 72 },
+  { id: "CLM-6204", resident: "Harold Mitchell", payer: "LTC Insurance", amount: 7_800, submitDate: "Mar 1, 2026", status: "In Review", aiScrubScore: 88 },
+  { id: "CLM-6205", resident: "Margaret Thompson", payer: "LTC Insurance", amount: 5_400, submitDate: "Mar 1, 2026", status: "Approved", aiScrubScore: 98 },
+  { id: "CLM-6206", resident: "George Yamamoto", payer: "LTC Insurance", amount: 5_200, submitDate: "Mar 1, 2026", status: "Approved", aiScrubScore: 97 },
+  { id: "CLM-6207", resident: "Dorothy Campbell", payer: "Medicare", amount: 7_500, submitDate: "Mar 1, 2026", status: "Approved", aiScrubScore: 99 },
+  { id: "CLM-6208", resident: "Arthur Johansson", payer: "Private Pay", amount: 8_200, submitDate: "Mar 1, 2026", status: "Approved", aiScrubScore: 97 },
 ]
 
 /* ── Helpers ──────────────────────────────────────────────── */
@@ -188,9 +188,9 @@ export default function ClaimsPage() {
               </Badge>
             </div>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              AI Claims Scrubber detected <span className="font-semibold text-foreground">3 coding errors</span> before submission.
-              Estimated <span className="font-semibold text-emerald-600 dark:text-emerald-400">$12,400 in prevented denials</span> this month.
-              Top issues: incorrect DRG grouping (2), missing modifier (1).
+              AI Claims Scrubber detected <span className="font-semibold text-foreground">2 coding errors</span> before submission in March.
+              Estimated <span className="font-semibold text-emerald-600 dark:text-emerald-400">$8,200 in prevented denials</span> this month.
+              Kowalski Medicare claim denied — appeal filed Mar 10, incorrect modifier flagged.
             </p>
             <div className="mt-3">
               <Button variant="outline" size="sm" className="gap-1.5 text-xs">

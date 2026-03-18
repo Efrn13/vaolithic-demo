@@ -1,79 +1,133 @@
 "use client"
 
+import Link from "next/link"
+import { useCommunity } from "@/providers/community-provider"
+import { getCommunicationsData } from "@/data/communications"
 import { PageHeader } from "@/components/shared/page-header"
 import { GlassCard } from "@/components/shared/glass-card"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import {
-  Users,
-  ArrowRight,
-  Clock,
-} from "lucide-react"
+import { Users, Clock } from "lucide-react"
+import { cn } from "@/lib/utils"
 
 const familyMembers = [
-  { name: "Margaret Wilson", resident: "Dorothy Wilson", relationship: "Daughter", lastLogin: "Today, 9:15 AM", status: "Active" },
-  { name: "Robert Chen", resident: "Lily Chen", relationship: "Son", lastLogin: "Yesterday", status: "Active" },
-  { name: "Susan Martinez", resident: "Helen Martinez", relationship: "Daughter", lastLogin: "Mar 10, 2025", status: "Active" },
-  { name: "James Peterson Jr.", resident: "James Peterson", relationship: "Son", lastLogin: "Mar 8, 2025", status: "Active" },
-  { name: "Karen Turner", resident: "William Turner", relationship: "Wife", lastLogin: "Feb 28, 2025", status: "Inactive" },
-  { name: "Michael Adams", resident: "Dorothy Adams", relationship: "Son", lastLogin: "Mar 12, 2025", status: "Active" },
+  {
+    name: "Linda Garcia",
+    initials: "LG",
+    relationship: "Daughter",
+    residentName: "Robert Garcia",
+    residentId: "r-004",
+    room: "305-A",
+    lastActivity: "Today 10:15 AM",
+    channel: "Portal",
+    status: "Active" as const,
+  },
+  {
+    name: "James Thompson",
+    initials: "JT",
+    relationship: "Son",
+    residentName: "Margaret Thompson",
+    residentId: "r-005",
+    room: "214-B",
+    lastActivity: "Today 8:15 AM",
+    channel: "Phone",
+    status: "Active" as const,
+  },
+  {
+    name: "Susan Mitchell",
+    initials: "SM",
+    relationship: "Wife",
+    residentName: "Harold Mitchell",
+    residentId: "r-002",
+    room: "MC-12",
+    lastActivity: "Yesterday",
+    channel: "Portal",
+    status: "Active" as const,
+  },
+  {
+    name: "Michael Vance",
+    initials: "MV",
+    relationship: "Son",
+    residentName: "Eleanor Vance",
+    residentId: "r-001",
+    room: "204-A",
+    lastActivity: "Mar 14, 2026",
+    channel: "Email",
+    status: "Active" as const,
+  },
+  {
+    name: "Richard Campbell",
+    initials: "RC",
+    relationship: "Son",
+    residentName: "Dorothy Campbell",
+    residentId: "r-007",
+    room: "MC-08",
+    lastActivity: "Mar 13, 2026",
+    channel: "Portal",
+    status: "Active" as const,
+  },
 ]
 
-const recentCommunications = [
-  { from: "Margaret Wilson", subject: "Request for care plan meeting", preview: "I'd like to schedule a meeting to discuss my mother's updated care needs...", time: "2 hours ago", resident: "Dorothy Wilson" },
-  { from: "Robert Chen", subject: "Medication question", preview: "Can you confirm the new medication schedule for my mother? She mentioned...", time: "Yesterday", resident: "Lily Chen" },
-  { from: "Susan Martinez", subject: "Weekend visit confirmation", preview: "Confirming that I will be visiting this Saturday around 2 PM. Will there be any...", time: "2 days ago", resident: "Helen Martinez" },
-  { from: "Michael Adams", subject: "Thank you for the update", preview: "Thank you for sending the weekly activity report. It's wonderful to see mom...", time: "3 days ago", resident: "Dorothy Adams" },
-  { from: "James Peterson Jr.", subject: "Insurance documentation", preview: "I've uploaded the updated insurance documents to the portal as requested...", time: "4 days ago", resident: "James Peterson" },
-]
+function UrgencyDot({ level }: { level: string }) {
+  const bg =
+    level === "high" ? "bg-red-500"
+      : level === "medium" ? "bg-amber-400"
+        : "bg-emerald-500"
+  return <span className={cn("mt-[5px] inline-block size-1.5 shrink-0 rounded-full", bg)} />
+}
 
 export default function FamilyPortalPage() {
+  const { currentCommunity } = useCommunity()
+  const data = getCommunicationsData(currentCommunity.id)
+  const familyThreads = data.threads.filter((t) => t.category === "family")
+
   return (
     <div className="space-y-6 p-6">
-      <PageHeader
-        title="Family Portal"
-        description="Manage family member access and communications"
-      >
-        <Button variant="outline" size="sm">
-          <Users className="size-3.5 mr-1.5" />
-          Invite Family
-        </Button>
+      <PageHeader title="Family Portal" description={currentCommunity.name}>
+        <Badge
+          variant="secondary"
+          className="text-xs font-medium bg-[var(--accent)] text-[var(--foreground)]"
+        >
+          {familyMembers.length} Active Members
+        </Badge>
       </PageHeader>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Active Family Members */}
-        <GlassCard>
-          <div className="mb-4 flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-foreground">Active Family Members</h3>
-            <Badge variant="secondary" className="text-xs">{familyMembers.length} members</Badge>
+        <GlassCard className="!p-4 space-y-3">
+          <div className="flex items-center gap-2">
+            <Users className="size-4 text-[var(--muted-foreground)]" />
+            <span className="text-sm font-semibold text-[var(--foreground)]">Active Family Members</span>
           </div>
           <div className="space-y-2">
             {familyMembers.map((member) => (
               <div
                 key={member.name}
-                className="flex items-center gap-3 rounded-lg border border-border/50 p-3 transition-colors hover:bg-muted/30 cursor-pointer"
+                className="flex items-center gap-3 rounded-lg border border-[var(--border)]/50 p-3 transition-colors hover:bg-[var(--muted)]/30"
               >
-                <div className="flex size-9 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-                  {member.name.split(" ").map(n => n[0]).join("").slice(0, 2)}
+                <div className="flex size-9 items-center justify-center rounded-full bg-[var(--primary)]/10 text-xs font-semibold text-[var(--primary)]">
+                  {member.initials}
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-foreground">{member.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {member.relationship} of {member.resident}
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-[var(--foreground)]">{member.name}</p>
+                  <p className="text-xs text-[var(--muted-foreground)]">
+                    {member.relationship} of{" "}
+                    <Link
+                      href={`/residents/${member.residentId}`}
+                      className="font-medium text-[var(--primary)] hover:underline"
+                    >
+                      {member.residentName}
+                    </Link>
+                    <span className="text-[var(--muted-foreground)]"> · Rm {member.room}</span>
                   </p>
                 </div>
-                <div className="text-right shrink-0">
-                  <div className="flex items-center gap-1 text-[0.65rem] text-muted-foreground">
+                <div className="shrink-0 text-right">
+                  <div className="flex items-center gap-1 text-[0.65rem] text-[var(--muted-foreground)]">
                     <Clock className="size-2.5" />
-                    {member.lastLogin}
+                    {member.lastActivity}
                   </div>
                   <Badge
                     variant="secondary"
-                    className={`mt-1 text-[0.55rem] ${
-                      member.status === "Active"
-                        ? "bg-emerald-500/10 text-emerald-600"
-                        : "bg-muted text-muted-foreground"
-                    }`}
+                    className="mt-1 text-[0.55rem] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
                   >
                     {member.status}
                   </Badge>
@@ -83,29 +137,63 @@ export default function FamilyPortalPage() {
           </div>
         </GlassCard>
 
-        {/* Recent Family Communications */}
-        <GlassCard>
-          <div className="mb-4 flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-foreground">Recent Family Communications</h3>
-            <Button variant="ghost" size="xs" className="gap-1 text-primary">
-              View All <ArrowRight className="size-3" />
-            </Button>
+        {/* Family Threads */}
+        <GlassCard className="!p-4 space-y-3">
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-semibold text-[var(--foreground)]">Family Communication Threads</span>
+            <span className="ml-auto inline-flex h-5 items-center rounded-full bg-[var(--muted)]/60 px-1.5 text-[0.65rem] font-semibold tabular-nums text-[var(--muted-foreground)]">
+              {familyThreads.length}
+            </span>
           </div>
           <div className="space-y-2">
-            {recentCommunications.map((comm) => (
+            {familyThreads.map((thread) => (
               <div
-                key={comm.subject}
-                className="rounded-lg border border-border/50 p-3 transition-colors hover:bg-muted/30 cursor-pointer"
+                key={thread.id}
+                className="rounded-lg border border-[var(--border)]/50 p-3 transition-colors hover:bg-[var(--muted)]/30"
               >
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-medium text-foreground">{comm.from}</p>
-                  <span className="text-[0.65rem] text-muted-foreground">{comm.time}</span>
+                <div className="flex items-center gap-2">
+                  <UrgencyDot level={thread.urgency} />
+                  <span className="text-sm font-medium text-[var(--foreground)]">
+                    {thread.participants.join(", ")}
+                  </span>
+                  <span
+                    className={cn(
+                      "inline-flex items-center rounded-full px-1.5 py-0.5 text-[0.6rem] font-medium",
+                      thread.status === "needs-response"
+                        ? "bg-red-500/10 text-red-600 dark:text-red-400"
+                        : thread.status === "resolved"
+                          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                          : "bg-blue-400/10 text-blue-600 dark:text-blue-400"
+                    )}
+                  >
+                    {thread.status === "needs-response" ? "Needs Response"
+                      : thread.status === "resolved" ? "Resolved"
+                        : "In Progress"}
+                  </span>
+                  <span className="ml-auto text-[0.65rem] text-[var(--muted-foreground)]">
+                    {thread.lastMessageTime}
+                  </span>
                 </div>
-                <p className="mt-0.5 text-xs font-medium text-foreground">{comm.subject}</p>
-                <p className="mt-0.5 text-xs text-muted-foreground truncate">{comm.preview}</p>
-                <Badge variant="secondary" className="mt-1.5 text-[0.55rem]">
-                  Re: {comm.resident}
-                </Badge>
+                <p className="mt-1 text-xs text-[var(--foreground)]">
+                  {thread.subject}
+                  {thread.residentId && thread.residentName && (
+                    <>
+                      {" · "}
+                      <Link
+                        href={`/residents/${thread.residentId}`}
+                        className="font-medium text-[var(--primary)] hover:underline"
+                      >
+                        {thread.residentName}
+                      </Link>
+                    </>
+                  )}
+                </p>
+                <p className="mt-0.5 text-xs text-[var(--muted-foreground)] line-clamp-1">
+                  {thread.lastMessagePreview}
+                </p>
+                <p className="mt-0.5 text-[0.65rem] text-[var(--muted-foreground)]">
+                  Owner: {thread.owner}
+                </p>
               </div>
             ))}
           </div>

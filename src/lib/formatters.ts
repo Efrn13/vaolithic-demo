@@ -28,8 +28,13 @@ export function formatPercentDecimal(value: number): string {
   return `${(value * 100).toFixed(1)}%`
 }
 
+/** Parse a date string as local time — prevents off-by-one for date-only values */
+function toLocalDate(dateStr: string) {
+  return new Date(dateStr.includes("T") ? dateStr : dateStr + "T00:00:00")
+}
+
 export function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString("en-US", {
+  return toLocalDate(dateStr).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -37,7 +42,7 @@ export function formatDate(dateStr: string): string {
 }
 
 export function formatDateShort(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString("en-US", {
+  return toLocalDate(dateStr).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
   })

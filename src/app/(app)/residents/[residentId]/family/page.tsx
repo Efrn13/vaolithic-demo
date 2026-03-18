@@ -1,8 +1,10 @@
 "use client"
 
+import { useMemo } from "react"
 import { useParams } from "next/navigation"
 import { useCommunity } from "@/providers/community-provider"
 import { getResident } from "@/data/residents"
+import { getResidentClinicalSignals } from "@/data/resident-clinical-signals"
 import { GlassCard } from "@/components/shared/glass-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -20,6 +22,7 @@ import {
   Bell,
   Eye,
   CreditCard,
+  AlertTriangle,
 } from "lucide-react"
 
 const mockCommunicationLog = [
@@ -80,6 +83,11 @@ export default function ResidentFamilyPage() {
   const { currentCommunity } = useCommunity()
   const resident = getResident(currentCommunity.id, params.residentId as string)
 
+  const signals = useMemo(
+    () => getResidentClinicalSignals(currentCommunity.id, params.residentId as string),
+    [currentCommunity.id, params.residentId]
+  )
+
   if (!resident) return null
 
   // Mock portal access data
@@ -92,6 +100,34 @@ export default function ResidentFamilyPage() {
 
   return (
     <div className="space-y-6 p-6">
+      {/* Pending Clinical Follow-Up — conditional */}
+      {signals.familyFollowUpItems.length > 0 && (
+        <GlassCard className="border-amber-500/30 bg-amber-500/[0.03]">
+          <div className="mb-3 flex items-center gap-2">
+            <AlertTriangle className="size-4 text-amber-600 dark:text-amber-400" />
+            <h3 className="text-sm font-semibold text-foreground">Pending Clinical Follow-Up</h3>
+            <Badge className="ml-auto text-[0.6rem] h-4 border-0 bg-amber-500/15 text-amber-700 dark:text-amber-400">
+              {signals.familyFollowUpItems.length} pending
+            </Badge>
+          </div>
+          <div className="space-y-2">
+            {signals.familyFollowUpItems.map((item, i) => (
+              <div
+                key={i}
+                className="flex items-start gap-3 rounded-lg border border-amber-500/20 bg-amber-500/[0.04] px-3 py-2.5"
+              >
+                <div className="mt-0.5 size-1.5 shrink-0 rounded-full bg-amber-500" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-foreground">{item.familyMember}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{item.reason}</p>
+                </div>
+                <span className="text-[0.65rem] text-muted-foreground whitespace-nowrap">{item.timeAgo}</span>
+              </div>
+            ))}
+          </div>
+        </GlassCard>
+      )}
+
       {/* Family Members */}
       <GlassCard>
         <div className="mb-4 flex items-center justify-between">

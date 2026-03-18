@@ -61,10 +61,10 @@ const reportCategories = [
 ]
 
 const recentReports = [
-  { id: 1, name: "P&L Statement - December 2024", date: "Jan 2, 2025", format: "PDF" },
-  { id: 2, name: "Census Report - Q4 2024", date: "Jan 1, 2025", format: "Excel" },
-  { id: 3, name: "Budget vs Actual - FY 2024", date: "Dec 31, 2024", format: "PDF" },
-  { id: 4, name: "Payer Mix Analysis - 2024", date: "Dec 30, 2024", format: "Excel" },
+  { id: 1, name: "P&L Statement - February 2026", date: "Mar 3, 2026", format: "PDF" },
+  { id: 2, name: "Census Report - Q1 2026 (YTD)", date: "Mar 1, 2026", format: "Excel" },
+  { id: 3, name: "Budget vs Actual - FY 2026 Q1", date: "Mar 1, 2026", format: "PDF" },
+  { id: 4, name: "Payer Mix Analysis - Mar 2026", date: "Mar 15, 2026", format: "Excel" },
 ]
 
 /* ── Page ─────────────────────────────────────────────────── */

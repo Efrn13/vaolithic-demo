@@ -7,8 +7,6 @@ import { GlassCard } from "@/components/shared/glass-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
-  Plus,
-  Search,
   Building2,
   ChevronRight,
 } from "lucide-react"
@@ -25,28 +23,53 @@ interface Unit {
   status: UnitStatus
   resident: string | null
   monthlyRate: number
+  note?: string
 }
 
-const mockUnits: Unit[] = [
-  { id: "1", unit: "A-101", building: "Building A", floor: 1, type: "Studio", careLevel: "IL", status: "Occupied", resident: "Eleanor Vance", monthlyRate: 4200 },
-  { id: "2", unit: "A-102", building: "Building A", floor: 1, type: "1BR", careLevel: "IL", status: "Occupied", resident: "George Hartley", monthlyRate: 5100 },
-  { id: "3", unit: "A-103", building: "Building A", floor: 1, type: "1BR", careLevel: "AL", status: "Vacant", resident: null, monthlyRate: 6800 },
-  { id: "4", unit: "A-204", building: "Building A", floor: 2, type: "2BR", careLevel: "AL", status: "Occupied", resident: "Martha & Raymond Schultz", monthlyRate: 8200 },
-  { id: "5", unit: "B-101", building: "Building B", floor: 1, type: "Studio", careLevel: "MC", status: "Occupied", resident: "Dorothy Chen", monthlyRate: 7500 },
-  { id: "6", unit: "B-102", building: "Building B", floor: 1, type: "1BR", careLevel: "MC", status: "Maintenance", resident: null, monthlyRate: 8900 },
-  { id: "7", unit: "B-203", building: "Building B", floor: 2, type: "2BR", careLevel: "AL", status: "Occupied", resident: "Harold Finch", monthlyRate: 7800 },
-  { id: "8", unit: "B-204", building: "Building B", floor: 2, type: "1BR", careLevel: "AL", status: "Reserved", resident: null, monthlyRate: 6500 },
-  { id: "9", unit: "C-101", building: "Building C", floor: 1, type: "Studio", careLevel: "IL", status: "Occupied", resident: "Virginia Wolfe", monthlyRate: 4000 },
-  { id: "10", unit: "C-102", building: "Building C", floor: 1, type: "2BR", careLevel: "IL", status: "Occupied", resident: "James & Ruth Patterson", monthlyRate: 6200 },
-  { id: "11", unit: "C-203", building: "Building C", floor: 2, type: "1BR", careLevel: "AL", status: "Vacant", resident: null, monthlyRate: 6700 },
-  { id: "12", unit: "C-308", building: "Building C", floor: 3, type: "2BR", careLevel: "AL", status: "Reserved", resident: null, monthlyRate: 8400 },
+// Story-consistent units for Oxnard Vista — residents from residents.ts, operations from operations.ts
+const oxnardVistaUnits: Unit[] = [
+  // --- AL Wing (residents from residents.ts + operations story) ---
+  { id: "u-01", unit: "202-A", building: "AL Wing", floor: 2, type: "1BR", careLevel: "AL", status: "Occupied", resident: "Edward Kim", monthlyRate: 5100 },
+  { id: "u-02", unit: "204-A", building: "AL Wing", floor: 2, type: "1BR", careLevel: "AL", status: "Occupied", resident: "Eleanor Vance", monthlyRate: 5200 },
+  { id: "u-03", unit: "204-B", building: "AL Wing", floor: 2, type: "1BR", careLevel: "AL", status: "Maintenance", resident: null, monthlyRate: 5400, note: "HVAC repair — blocks Sullivan move-in Mar 19" },
+  { id: "u-04", unit: "208-A", building: "AL Wing", floor: 2, type: "1BR", careLevel: "AL", status: "Occupied", resident: "Betty Anderson", monthlyRate: 5000, note: "Currently on LOA" },
+  { id: "u-05", unit: "210-A", building: "AL Wing", floor: 2, type: "1BR", careLevel: "AL", status: "Occupied", resident: "Virginia Delgado", monthlyRate: 5100 },
+  { id: "u-06", unit: "214-B", building: "AL Wing", floor: 2, type: "1BR", careLevel: "AL", status: "Occupied", resident: "Margaret Thompson", monthlyRate: 5300 },
+  { id: "u-07", unit: "302-B", building: "AL Wing", floor: 3, type: "1BR", careLevel: "AL", status: "Occupied", resident: "George Yamamoto", monthlyRate: 5200 },
+  { id: "u-08", unit: "305-A", building: "AL Wing", floor: 3, type: "1BR", careLevel: "AL", status: "Occupied", resident: "Robert Garcia", monthlyRate: 5100 },
+  { id: "u-09", unit: "306-A", building: "AL Wing", floor: 3, type: "1BR", careLevel: "AL", status: "Occupied", resident: "Donald Washington", monthlyRate: 5300 },
+  { id: "u-10", unit: "310-A", building: "AL Wing", floor: 3, type: "1BR", careLevel: "AL", status: "Reserved", resident: null, monthlyRate: 5100, note: "Reserved for Catherine Moore — move-in Mar 22" },
+  { id: "u-11", unit: "AL-301", building: "AL Wing", floor: 3, type: "1BR", careLevel: "AL", status: "Vacant", resident: null, monthlyRate: 5100 },
+  // --- Memory Care (residents from residents.ts) ---
+  { id: "u-12", unit: "MC-08", building: "Memory Care", floor: 1, type: "Studio", careLevel: "MC", status: "Occupied", resident: "Dorothy Campbell", monthlyRate: 7500 },
+  { id: "u-13", unit: "MC-12", building: "Memory Care", floor: 1, type: "Studio", careLevel: "MC", status: "Occupied", resident: "Harold Mitchell", monthlyRate: 7800 },
+  { id: "u-14", unit: "MC-15", building: "Memory Care", floor: 1, type: "Studio", careLevel: "MC", status: "Occupied", resident: "Frances Kowalski", monthlyRate: 8200 },
+  { id: "u-15", unit: "MC-20", building: "Memory Care", floor: 1, type: "Studio", careLevel: "MC", status: "Occupied", resident: "Arthur Johansson", monthlyRate: 8200 },
+  // --- Independent Living (residents from residents.ts + admissions story) ---
+  { id: "u-16", unit: "102-A", building: "IL Building", floor: 1, type: "1BR", careLevel: "IL", status: "Occupied", resident: "James Nakamura", monthlyRate: 3400 },
+  { id: "u-17", unit: "104-B", building: "IL Building", floor: 1, type: "1BR", careLevel: "IL", status: "Occupied", resident: "Louise Pham", monthlyRate: 3400 },
+  { id: "u-18", unit: "106-A", building: "IL Building", floor: 1, type: "1BR", careLevel: "IL", status: "Occupied", resident: "Charles Rivera", monthlyRate: 3600 },
+  { id: "u-19", unit: "108-A", building: "IL Building", floor: 1, type: "1BR", careLevel: "IL", status: "Occupied", resident: "Helen Okafor", monthlyRate: 3400 },
+  { id: "u-20", unit: "IL-09", building: "IL Building", floor: 1, type: "1BR", careLevel: "IL", status: "Occupied", resident: "Thomas Keller", monthlyRate: 3400 },
+  { id: "u-21", unit: "110-B", building: "IL Building", floor: 1, type: "1BR", careLevel: "IL", status: "Occupied", resident: "Patricia Wong", monthlyRate: 3600 },
 ]
+
+const fallbackUnits: Unit[] = [
+  { id: "u-01", unit: "101-A", building: "Main", floor: 1, type: "1BR", careLevel: "AL", status: "Occupied", resident: "Recent Resident", monthlyRate: 5000 },
+  { id: "u-02", unit: "202-A", building: "Main", floor: 2, type: "1BR", careLevel: "AL", status: "Vacant", resident: null, monthlyRate: 5200 },
+  { id: "u-03", unit: "105-B", building: "Main", floor: 1, type: "Studio", careLevel: "IL", status: "Occupied", resident: "Sample Resident", monthlyRate: 3800 },
+]
+
+function getUnits(communityId: string): Unit[] {
+  if (communityId === "oxnard-vista") return oxnardVistaUnits
+  return fallbackUnits
+}
 
 const statusColor: Record<UnitStatus, string> = {
   Occupied: "bg-emerald-500/10 text-emerald-600",
   Vacant: "bg-red-500/10 text-red-600",
   Maintenance: "bg-amber-500/10 text-amber-600",
-  Reserved: "bg-[#76FB91]/10 text-[#76FB91]",
+  Reserved: "bg-blue-500/10 text-blue-600",
 }
 
 const filterOptions: Array<{ label: string; value: UnitStatus | "All" }> = [
@@ -61,31 +84,28 @@ export default function UnitsPage() {
   const { currentCommunity } = useCommunity()
   const [activeFilter, setActiveFilter] = useState<UnitStatus | "All">("All")
 
+  const allUnits = getUnits(currentCommunity.id)
+
   const filteredUnits =
     activeFilter === "All"
-      ? mockUnits
-      : mockUnits.filter((u) => u.status === activeFilter)
+      ? allUnits
+      : allUnits.filter((u) => u.status === activeFilter)
 
   return (
     <div className="space-y-6 p-6">
       {/* Header */}
       <PageHeader
         title="Units"
-        description={`Unit inventory and status for ${currentCommunity.name}`}
-      >
-        <Button size="sm">
-          <Plus className="size-3.5 mr-1.5" />
-          Add Unit
-        </Button>
-      </PageHeader>
+        description={`Unit inventory for ${currentCommunity.name}`}
+      />
 
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-2">
         {filterOptions.map((opt) => {
           const count =
             opt.value === "All"
-              ? mockUnits.length
-              : mockUnits.filter((u) => u.status === opt.value).length
+              ? allUnits.length
+              : allUnits.filter((u) => u.status === opt.value).length
           return (
             <Button
               key={opt.value}
@@ -147,8 +167,12 @@ export default function UnitsPage() {
                       {unit.status}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-foreground text-xs truncate max-w-[180px]">
-                    {unit.resident ?? (
+                  <td className="px-4 py-3 text-xs max-w-[200px]">
+                    {unit.resident ? (
+                      <span className="text-foreground truncate block">{unit.resident}</span>
+                    ) : unit.note ? (
+                      <span className="text-amber-600 dark:text-amber-400 text-[0.65rem] italic">{unit.note}</span>
+                    ) : (
                       <span className="text-muted-foreground italic">--</span>
                     )}
                   </td>
@@ -165,7 +189,7 @@ export default function UnitsPage() {
         </div>
         {/* Footer summary */}
         <div className="border-t border-border/50 px-4 py-3 flex items-center justify-between text-xs text-muted-foreground">
-          <span>Showing {filteredUnits.length} of {mockUnits.length} units</span>
+          <span>Showing {filteredUnits.length} of {allUnits.length} units</span>
           <span className="font-mono">
             Avg Rate: ${Math.round(filteredUnits.reduce((sum, u) => sum + u.monthlyRate, 0) / filteredUnits.length).toLocaleString()}
           </span>

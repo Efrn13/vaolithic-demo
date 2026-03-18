@@ -1,9 +1,11 @@
 "use client"
 
+import { useMemo } from "react"
 import { useParams, usePathname } from "next/navigation"
 import Link from "next/link"
 import { useCommunity } from "@/providers/community-provider"
 import { getResident } from "@/data/residents"
+import { getResidentClinicalSignals } from "@/data/resident-clinical-signals"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -31,14 +33,12 @@ const careLevelColors: Record<string, string> = {
   "Independent Living": "bg-[#76FB91]/10 text-[#76FB91] dark:text-[#76FB91]",
   "Assisted Living": "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
   "Memory Care": "bg-purple-500/15 text-purple-700 dark:text-purple-400",
-  "Skilled Nursing": "bg-amber-500/15 text-amber-700 dark:text-amber-400",
 }
 
 const careLevelShort: Record<string, string> = {
   "Independent Living": "IL",
   "Assisted Living": "AL",
   "Memory Care": "MC",
-  "Skilled Nursing": "SNF",
 }
 
 const statusColors: Record<string, string> = {
@@ -48,6 +48,24 @@ const statusColors: Record<string, string> = {
   Discharged: "bg-gray-500/15 text-gray-600 dark:text-gray-400",
 }
 
+const acuityColors: Record<string, string> = {
+  Low: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+  Medium: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  High: "bg-red-500/15 text-red-700 dark:text-red-400",
+}
+
+const fallRiskColors: Record<string, string> = {
+  Low: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+  Moderate: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  High: "bg-red-500/15 text-red-700 dark:text-red-400",
+}
+
+const flagColors: Record<string, string> = {
+  critical: "bg-red-500/15 text-red-700 dark:text-red-400",
+  warning: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  info: "bg-blue-500/15 text-blue-700 dark:text-blue-400",
+}
+
 export default function ResidentLayout({ children }: { children: React.ReactNode }) {
   const params = useParams()
   const pathname = usePathname()
@@ -55,6 +73,11 @@ export default function ResidentLayout({ children }: { children: React.ReactNode
 
   const residentId = params.residentId as string
   const resident = getResident(currentCommunity.id, residentId)
+
+  const signals = useMemo(
+    () => getResidentClinicalSignals(currentCommunity.id, residentId),
+    [currentCommunity.id, residentId],
+  )
 
   if (!resident) {
     return (
@@ -80,6 +103,8 @@ export default function ResidentLayout({ children }: { children: React.ReactNode
 
   const initials = `${resident.firstName[0]}${resident.lastName[0]}`
   const basePath = `/residents/${residentId}`
+  const primaryContact = resident.emergencyContacts[0]
+  const topDiagnoses = resident.diagnoses.slice(0, 2).join(", ")
 
   return (
     <div className="flex flex-col">
@@ -104,6 +129,7 @@ export default function ResidentLayout({ children }: { children: React.ReactNode
 
             {/* Name & Details */}
             <div className="flex-1 min-w-0">
+              {/* Row 1 — Identity + Status */}
               <div className="flex items-center gap-3 flex-wrap">
                 <h1 className="text-xl font-bold tracking-tight text-foreground">
                   {resident.firstName} {resident.lastName}
@@ -114,14 +140,51 @@ export default function ResidentLayout({ children }: { children: React.ReactNode
                 <Badge className={`text-[0.65rem] h-5 border-0 ${statusColors[resident.status] || ""}`}>
                   {resident.status === "LOA" ? "On Leave" : resident.status}
                 </Badge>
+                <Badge className={`text-[0.65rem] h-5 border-0 ${acuityColors[resident.acuityLevel] || ""}`}>
+                  Acuity: {resident.acuityLevel}
+                </Badge>
+                <Badge className={`text-[0.65rem] h-5 border-0 ${fallRiskColors[resident.fallRisk] || ""}`}>
+                  Fall Risk: {resident.fallRisk}
+                </Badge>
+                <span className="text-xs text-muted-foreground">
+                  Age {resident.age} &middot; {resident.primaryPhysician}
+                </span>
               </div>
-              <div className="mt-1 flex items-center gap-4 text-sm text-muted-foreground">
+
+              {/* Row 2 — Key info */}
+              <div className="mt-1 flex items-center gap-4 text-sm text-muted-foreground flex-wrap">
                 <span>Room {resident.unitNumber}</span>
                 <span className="text-border">|</span>
                 <span>{resident.careLevel}</span>
                 <span className="text-border">|</span>
                 <span>{resident.wing} Wing, Floor {resident.floor}</span>
+                {topDiagnoses && (
+                  <>
+                    <span className="text-border">|</span>
+                    <span>{topDiagnoses}</span>
+                  </>
+                )}
+                {primaryContact && (
+                  <>
+                    <span className="text-border">|</span>
+                    <span>{primaryContact.name} ({primaryContact.relation})</span>
+                  </>
+                )}
               </div>
+
+              {/* Row 3 — Priority Flags ribbon */}
+              {signals.priorityFlags.length > 0 && (
+                <div className="mt-2 flex items-center gap-2 flex-wrap">
+                  {signals.priorityFlags.map((flag) => (
+                    <span
+                      key={flag.label}
+                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[0.65rem] font-medium ${flagColors[flag.severity] || ""}`}
+                    >
+                      {flag.label}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 

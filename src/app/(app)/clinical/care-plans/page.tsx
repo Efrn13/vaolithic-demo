@@ -1,39 +1,24 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
+import { FileText, Sparkles } from "lucide-react"
 import { useCommunity } from "@/providers/community-provider"
+import { getClinicalDashboardData } from "@/data/clinical-dashboard"
 import { PageHeader } from "@/components/shared/page-header"
 import { GlassCard } from "@/components/shared/glass-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Plus,
-  Sparkles,
-  ArrowRight,
-  FileText,
-} from "lucide-react"
+import { cn } from "@/lib/utils"
 
-type FilterStatus = "all" | "active" | "review-due" | "expired"
-
-const carePlans = [
-  { id: 1, resident: "Margaret Johnson", type: "Fall Prevention", startDate: "Sep 15, 2024", reviewDate: "Jan 15, 2025", status: "Active", aiSuggestions: 2 },
-  { id: 2, resident: "Robert Williams", type: "Pain Management", startDate: "Oct 1, 2024", reviewDate: "Jan 1, 2025", status: "Review Due", aiSuggestions: 3 },
-  { id: 3, resident: "Eleanor Davis", type: "Diabetes Management", startDate: "Aug 20, 2024", reviewDate: "Feb 20, 2025", status: "Active", aiSuggestions: 0 },
-  { id: 4, resident: "Harold Martinez", type: "Cognitive Care", startDate: "Nov 5, 2024", reviewDate: "Feb 5, 2025", status: "Active", aiSuggestions: 1 },
-  { id: 5, resident: "Dorothy Chen", type: "Nutritional Support", startDate: "Jul 12, 2024", reviewDate: "Dec 12, 2024", status: "Expired", aiSuggestions: 4 },
-  { id: 6, resident: "James Thompson", type: "Wound Care", startDate: "Dec 1, 2024", reviewDate: "Mar 1, 2025", status: "Active", aiSuggestions: 1 },
-  { id: 7, resident: "Patricia Brown", type: "Medication Management", startDate: "Oct 15, 2024", reviewDate: "Jan 5, 2025", status: "Review Due", aiSuggestions: 2 },
-  { id: 8, resident: "George Wilson", type: "Mobility & Rehab", startDate: "Nov 20, 2024", reviewDate: "Feb 20, 2025", status: "Active", aiSuggestions: 0 },
-  { id: 9, resident: "Betty Anderson", type: "Behavioral Health", startDate: "Sep 1, 2024", reviewDate: "Dec 28, 2024", status: "Expired", aiSuggestions: 5 },
-  { id: 10, resident: "William Taylor", type: "Cardiac Care", startDate: "Dec 10, 2024", reviewDate: "Mar 10, 2025", status: "Active", aiSuggestions: 1 },
-]
+type FilterStatus = "all" | "review-due" | "active" | "expired"
 
 function getStatusBadgeClasses(status: string) {
   switch (status) {
-    case "Active":
-      return "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
     case "Review Due":
       return "bg-amber-500/10 text-amber-600 dark:text-amber-400"
+    case "Active":
+      return "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
     case "Expired":
       return "bg-red-500/10 text-red-600 dark:text-red-400"
     default:
@@ -43,56 +28,73 @@ function getStatusBadgeClasses(status: string) {
 
 export default function CarePlansPage() {
   const { currentCommunity } = useCommunity()
+  const data = getClinicalDashboardData(currentCommunity.id)
+  const allPlans = data.carePlans.items
+
   const [filter, setFilter] = useState<FilterStatus>("all")
 
-  const filteredPlans = carePlans.filter((plan) => {
+  const reviewDueCount = allPlans.filter((p) => p.status === "Review Due").length
+  const activeCount = allPlans.filter((p) => p.status === "Active").length
+  const expiredCount = allPlans.filter((p) => p.status === "Expired").length
+
+  const filteredPlans = allPlans.filter((plan) => {
     if (filter === "all") return true
-    if (filter === "active") return plan.status === "Active"
     if (filter === "review-due") return plan.status === "Review Due"
+    if (filter === "active") return plan.status === "Active"
     if (filter === "expired") return plan.status === "Expired"
     return true
   })
 
-  const filters: { label: string; value: FilterStatus }[] = [
+  const filters: { label: string; value: FilterStatus; count?: number }[] = [
     { label: "All", value: "all" },
-    { label: "Active", value: "active" },
-    { label: "Review Due", value: "review-due" },
-    { label: "Expired", value: "expired" },
+    { label: "Review Due", value: "review-due", count: reviewDueCount },
+    { label: "Active", value: "active", count: activeCount },
+    { label: "Expired", value: "expired", count: expiredCount },
   ]
+
+  const newAdmissionCount = allPlans.filter(
+    (p) => p.carePlanType === "Initial Care Plan" && p.status === "Active"
+  ).length
 
   return (
     <div className="space-y-6 p-6">
       {/* Header */}
-      <PageHeader
-        title="Care Plans"
-        description={`Manage care plans for ${currentCommunity.name}`}
-      >
-        <Button size="sm" className="gap-1.5">
-          <Plus className="size-3.5" />
-          New Care Plan
-        </Button>
+      <PageHeader title="Care Plans">
+        <Badge
+          variant="secondary"
+          className="text-xs font-medium bg-[var(--accent)] text-[var(--foreground)]"
+        >
+          {allPlans.length} Total
+        </Badge>
       </PageHeader>
 
-      {/* Filters */}
+      {/* Filter Pills */}
       <div className="flex items-center gap-2">
         {filters.map((f) => (
-          <Button
+          <button
             key={f.value}
-            variant={filter === f.value ? "default" : "outline"}
-            size="sm"
             onClick={() => setFilter(f.value)}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
+              filter === f.value
+                ? "bg-[var(--primary)] text-white"
+                : "bg-[var(--accent)] text-[var(--foreground)]"
+            )}
           >
             {f.label}
-            {f.value !== "all" && (
-              <Badge variant="secondary" className="ml-1.5 h-4 text-[0.6rem]">
-                {carePlans.filter((p) =>
-                  f.value === "active" ? p.status === "Active" :
-                  f.value === "review-due" ? p.status === "Review Due" :
-                  f.value === "expired" ? p.status === "Expired" : true
-                ).length}
-              </Badge>
+            {f.count !== undefined && (
+              <span
+                className={cn(
+                  "inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[0.6rem] font-semibold",
+                  filter === f.value
+                    ? "bg-white/20 text-white"
+                    : "bg-[var(--foreground)]/10 text-[var(--foreground)]"
+                )}
+              >
+                {f.count}
+              </span>
             )}
-          </Button>
+          </button>
         ))}
       </div>
 
@@ -102,46 +104,94 @@ export default function CarePlansPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border/50">
-                <th className="pb-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Resident Name</th>
-                <th className="pb-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Care Plan Type</th>
-                <th className="pb-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Start Date</th>
-                <th className="pb-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Review Date</th>
-                <th className="pb-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Status</th>
-                <th className="pb-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">AI Suggestions</th>
+                <th className="pb-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  Resident
+                </th>
+                <th className="pb-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  Care Plan Type
+                </th>
+                <th className="pb-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  Start Date
+                </th>
+                <th className="pb-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  Review Date
+                </th>
+                <th className="pb-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  Status
+                </th>
+                <th className="pb-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  AI Suggestions
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/30">
               {filteredPlans.map((plan) => (
-                <tr key={plan.id} className="transition-colors hover:bg-muted/30 cursor-pointer">
+                <tr
+                  key={plan.id}
+                  className="transition-colors hover:bg-muted/30"
+                >
                   <td className="py-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className="flex size-7 items-center justify-center rounded-full bg-primary/10 text-[0.6rem] font-semibold text-primary">
-                        {plan.resident.split(" ").map(n => n[0]).join("")}
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <Link
+                          href={`/residents/${plan.residentId}`}
+                          className="font-medium text-[var(--foreground)] hover:text-[var(--primary)] hover:underline"
+                        >
+                          {plan.residentName}
+                        </Link>
+                        <span className="text-xs text-muted-foreground">
+                          Rm {plan.room}
+                        </span>
+                        <Badge
+                          variant="secondary"
+                          className="h-4 text-[0.6rem] font-semibold"
+                        >
+                          {plan.careLevel}
+                        </Badge>
                       </div>
-                      <span className="font-medium text-foreground">{plan.resident}</span>
+                      <p className="text-[0.7rem] text-[var(--muted-foreground)] line-clamp-1 mt-0.5">
+                        {plan.reason}
+                      </p>
                     </div>
                   </td>
                   <td className="py-3">
-                    <div className="flex items-center gap-1.5 text-foreground">
+                    <div className="flex items-center gap-1.5 text-[var(--foreground)]">
                       <FileText className="size-3.5 text-muted-foreground" />
-                      {plan.type}
+                      {plan.carePlanType}
                     </div>
                   </td>
-                  <td className="py-3 text-muted-foreground">{plan.startDate}</td>
-                  <td className="py-3 text-muted-foreground">{plan.reviewDate}</td>
+                  <td className="py-3 text-muted-foreground">
+                    {plan.startDate}
+                  </td>
+                  <td
+                    className={cn(
+                      "py-3",
+                      plan.status === "Review Due"
+                        ? "text-red-600 dark:text-red-400 font-medium"
+                        : "text-muted-foreground"
+                    )}
+                  >
+                    {plan.dueDate}
+                  </td>
                   <td className="py-3">
-                    <Badge variant="secondary" className={getStatusBadgeClasses(plan.status)}>
+                    <Badge
+                      variant="secondary"
+                      className={getStatusBadgeClasses(plan.status ?? "")}
+                    >
                       {plan.status}
                     </Badge>
                   </td>
                   <td className="py-3">
-                    {plan.aiSuggestions > 0 ? (
-                      <Badge variant="secondary" className="gap-1 bg-primary/10 text-primary">
+                    {(plan.aiSuggestions ?? 0) > 0 ? (
+                      <Badge
+                        variant="secondary"
+                        className="gap-1 bg-primary/10 text-primary"
+                      >
                         <Sparkles className="size-3" />
                         {plan.aiSuggestions}
                       </Badge>
                     ) : (
-                      <span className="text-xs text-muted-foreground">--</span>
+                      <span className="text-muted-foreground">&mdash;</span>
                     )}
                   </td>
                 </tr>
@@ -158,14 +208,21 @@ export default function CarePlansPage() {
             <Sparkles className="size-4 text-primary" />
           </div>
           <div className="flex-1 space-y-1.5">
-            <p className="text-sm font-semibold text-foreground">AI Care Plan Generator</p>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Vaolithic AI has analyzed recent assessment data and identified 5 residents who may benefit from updated or new care plans.
-              The AI can auto-generate draft care plans based on clinical data, assessment results, and evidence-based protocols.
+            <p className="text-sm font-semibold text-[var(--foreground)]">
+              AI Care Plan Generator
             </p>
-            <Button variant="ghost" size="xs" className="mt-1 -ml-2 gap-1 text-primary hover:text-primary">
+            <p className="text-xs leading-relaxed text-[var(--muted-foreground)]">
+              Vaolithic AI has identified {data.carePlans.overdueReviews}{" "}
+              residents with overdue quarterly reviews and {newAdmissionCount}{" "}
+              new admission requiring initial care plan within the 14-day
+              regulatory window.
+            </p>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="mt-1 -ml-2 gap-1 text-primary hover:text-primary"
+            >
               Review AI Suggestions
-              <ArrowRight className="size-3" />
             </Button>
           </div>
         </div>

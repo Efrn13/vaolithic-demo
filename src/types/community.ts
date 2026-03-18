@@ -6,7 +6,7 @@ export interface Community {
   phone: string
   type: string
   totalUnits: number
-  unitBreakdown: { IL: number; AL: number; MC: number; SNF: number }
+  unitBreakdown: { IL: number; AL: number; MC: number }
   occupancy: number
   occupiedUnits: number
   licenseNumber: string

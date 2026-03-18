@@ -1,16 +1,16 @@
 import {
-  LayoutDashboard,
+  Home,
   Users,
   Stethoscope,
   Building2,
-  DollarSign,
   UserCog,
-  BarChart3,
-  Bot,
   ClipboardList,
   ShieldCheck,
   MessageSquare,
   Settings,
+  DollarSign,
+  ArrowRightLeft,
+  UtensilsCrossed,
   type LucideIcon,
 } from "lucide-react"
 
@@ -28,45 +28,20 @@ export interface NavGroup {
 
 export const navGroups: NavGroup[] = [
   {
-    label: "Overview",
+    label: "",
     items: [
-      { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-    ],
-  },
-  {
-    label: "People",
-    items: [
-      { label: "Residents", href: "/residents", icon: Users },
-      { label: "Staff & Workforce", href: "/staff", icon: UserCog },
-    ],
-  },
-  {
-    label: "Care",
-    items: [
-      { label: "Clinical", href: "/clinical", icon: Stethoscope },
-      { label: "Referrals & Intake", href: "/referrals", icon: ClipboardList },
-    ],
-  },
-  {
-    label: "Operations",
-    items: [
-      { label: "Property", href: "/property", icon: Building2 },
-      { label: "Billing & Revenue", href: "/billing", icon: DollarSign },
-    ],
-  },
-  {
-    label: "Intelligence",
-    items: [
-      { label: "Analytics", href: "/analytics", icon: BarChart3 },
-      { label: "AI Command Center", href: "/ai-command-center", icon: Bot },
-    ],
-  },
-  {
-    label: "Admin",
-    items: [
-      { label: "Compliance", href: "/compliance", icon: ShieldCheck },
+      { label: "Home",           href: "/dashboard",      icon: Home },
+      { label: "Residents",      href: "/residents",      icon: Users },
+      { label: "Clinical",       href: "/clinical",       icon: Stethoscope },
+      { label: "Staffing",       href: "/staff",          icon: UserCog },
+      { label: "Admissions",     href: "/referrals",      icon: ClipboardList },
+      { label: "Operations",     href: "/property",       icon: Building2 },
+      { label: "Billing",        href: "/billing",        icon: DollarSign },
+      { label: "Transitions",    href: "/transitions",    icon: ArrowRightLeft },
+      { label: "Dining",         href: "/dining",         icon: UtensilsCrossed },
       { label: "Communications", href: "/communications", icon: MessageSquare },
-      { label: "Settings", href: "/settings", icon: Settings },
+      { label: "Compliance",     href: "/compliance",     icon: ShieldCheck },
+      { label: "Settings",       href: "/settings",       icon: Settings },
     ],
   },
 ]

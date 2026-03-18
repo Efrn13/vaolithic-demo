@@ -1,8 +1,10 @@
 "use client"
 
+import { useMemo } from "react"
 import { useParams } from "next/navigation"
 import { useCommunity } from "@/providers/community-provider"
 import { getResident } from "@/data/residents"
+import { getResidentClinicalSignals } from "@/data/resident-clinical-signals"
 import { GlassCard } from "@/components/shared/glass-card"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -16,35 +18,39 @@ import {
   FileCheck,
   Calendar,
   AlertCircle,
+  AlertTriangle,
+  FileText,
+  TrendingDown,
+  CheckCircle,
 } from "lucide-react"
 
-const mockAssessments = [
-  { id: "a1", name: "MDS 3.0 Quarterly Assessment", date: "2024-12-15", status: "Completed", assessor: "Dr. Sarah Patel" },
-  { id: "a2", name: "Fall Risk Assessment (Morse)", date: "2024-12-01", status: "Completed", assessor: "Nurse Lee" },
-  { id: "a3", name: "Cognitive Assessment (MMSE)", date: "2024-11-20", status: "Completed", assessor: "Dr. Nguyen" },
-  { id: "a4", name: "Pain Assessment (PAS)", date: "2025-01-05", status: "Scheduled", assessor: "Nurse Rodriguez" },
-]
+const assessmentStatusColors: Record<string, string> = {
+  overdue: "bg-red-500/15 text-red-700 dark:text-red-400",
+  "due-today": "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  "due-soon": "bg-blue-500/15 text-blue-700 dark:text-blue-400",
+}
 
-const mockCarePlan = [
-  { goal: "Maintain blood pressure within target range (< 140/90)", status: "In Progress", target: "Ongoing" },
-  { goal: "Blood glucose fasting < 130 mg/dL", status: "Met", target: "Q1 2025" },
-  { goal: "Maintain current ADL independence level", status: "In Progress", target: "Ongoing" },
-  { goal: "Participate in 3+ activities per week", status: "Met", target: "Monthly" },
-  { goal: "Fall prevention — zero incidents", status: "In Progress", target: "Ongoing" },
-]
+const urgencyColors: Record<string, string> = {
+  high: "bg-red-500/15 text-red-700 dark:text-red-400",
+  medium: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  routine: "bg-blue-500/15 text-blue-700 dark:text-blue-400",
+}
 
-const statusColors: Record<string, string> = {
-  Completed: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
-  Scheduled: "bg-[#76FB91]/10 text-[#76FB91] dark:text-[#76FB91]",
-  "In Progress": "bg-amber-500/15 text-amber-700 dark:text-amber-400",
-  Met: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
-  "Not Met": "bg-red-500/15 text-red-700 dark:text-red-400",
+const declineWatchColors: Record<string, string> = {
+  returned: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  declining: "bg-red-500/15 text-red-700 dark:text-red-400",
+  monitoring: "bg-blue-500/15 text-blue-700 dark:text-blue-400",
 }
 
 export default function ResidentClinicalPage() {
   const params = useParams()
   const { currentCommunity } = useCommunity()
   const resident = getResident(currentCommunity.id, params.residentId as string)
+
+  const signals = useMemo(
+    () => getResidentClinicalSignals(currentCommunity.id, params.residentId as string),
+    [currentCommunity.id, params.residentId]
+  )
 
   if (!resident) return null
 
@@ -131,70 +137,162 @@ export default function ResidentClinicalPage() {
           </div>
         </GlassCard>
 
-        {/* Recent Assessments */}
+        {/* Assessments Due */}
         <GlassCard>
           <div className="mb-4 flex items-center gap-2">
             <ClipboardList className="size-4 text-primary" />
-            <h3 className="text-sm font-semibold text-foreground">Recent Assessments</h3>
+            <h3 className="text-sm font-semibold text-foreground">Assessments Due</h3>
+            {signals.assessmentItems.length > 0 && (
+              <Badge variant="secondary" className="ml-auto text-[0.6rem] h-4">
+                {signals.assessmentItems.length} pending
+              </Badge>
+            )}
           </div>
-          <div className="space-y-2">
-            {mockAssessments.map((assessment) => (
-              <div
-                key={assessment.id}
-                className="flex items-start justify-between rounded-lg border border-border/40 px-3 py-2.5"
-              >
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-foreground truncate">{assessment.name}</p>
-                  <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-                    <Calendar className="size-3" />
-                    {assessment.date}
-                    <span className="text-border">|</span>
-                    {assessment.assessor}
+          {signals.assessmentItems.length > 0 ? (
+            <div className="space-y-2">
+              {signals.assessmentItems.map((item, i) => (
+                <div
+                  key={i}
+                  className="flex items-start justify-between rounded-lg border border-border/40 px-3 py-2.5"
+                >
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground truncate">{item.assessmentType}</p>
+                    <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                      <Calendar className="size-3" />
+                      {item.dueDate}
+                      <span className="text-border">|</span>
+                      {item.room}
+                    </div>
                   </div>
+                  <Badge className={`text-[0.6rem] h-4 shrink-0 ml-2 border-0 ${assessmentStatusColors[item.status] || ""}`}>
+                    {item.status}
+                  </Badge>
                 </div>
-                <Badge className={`text-[0.6rem] h-4 shrink-0 ml-2 border-0 ${statusColors[assessment.status] || ""}`}>
-                  {assessment.status}
-                </Badge>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div className="flex items-center gap-3 rounded-lg border border-border/40 px-4 py-6 text-muted-foreground">
+              <CheckCircle className="size-5 text-emerald-500" />
+              <span className="text-sm">No assessments due</span>
+            </div>
+          )}
         </GlassCard>
       </div>
 
-      {/* Care Plan Summary */}
+      {/* Care Plans */}
       <GlassCard>
         <div className="mb-4 flex items-center gap-2">
           <FileCheck className="size-4 text-primary" />
-          <h3 className="text-sm font-semibold text-foreground">Care Plan Summary</h3>
-          <Badge variant="secondary" className="ml-auto text-[0.6rem] h-4">
-            {mockCarePlan.filter(g => g.status === "Met").length}/{mockCarePlan.length} goals met
-          </Badge>
+          <h3 className="text-sm font-semibold text-foreground">Care Plans</h3>
+          {signals.carePlanItems.length > 0 && (
+            <Badge variant="secondary" className="ml-auto text-[0.6rem] h-4">
+              {signals.carePlanItems.length} items
+            </Badge>
+          )}
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-border/40">
-                <th className="pb-2 text-left text-xs font-medium text-muted-foreground">Goal</th>
-                <th className="pb-2 text-left text-xs font-medium text-muted-foreground">Target</th>
-                <th className="pb-2 text-right text-xs font-medium text-muted-foreground">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/30">
-              {mockCarePlan.map((item, i) => (
-                <tr key={i} className="group">
-                  <td className="py-2.5 pr-4 text-sm text-foreground">{item.goal}</td>
-                  <td className="py-2.5 pr-4 text-xs text-muted-foreground">{item.target}</td>
-                  <td className="py-2.5 text-right">
-                    <Badge className={`text-[0.6rem] h-4 border-0 ${statusColors[item.status] || ""}`}>
-                      {item.status}
-                    </Badge>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {signals.carePlanItems.length > 0 ? (
+          <div className="space-y-2">
+            {signals.carePlanItems.map((item, i) => (
+              <div
+                key={i}
+                className="flex items-start justify-between rounded-lg border border-border/40 px-3 py-2.5"
+              >
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-foreground truncate">{item.reason}</p>
+                  <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                    <Calendar className="size-3" />
+                    {item.dueDate}
+                    <span className="text-border">|</span>
+                    {item.room}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="flex items-center gap-3 rounded-lg border border-border/40 px-4 py-6 text-muted-foreground">
+            <CheckCircle className="size-5 text-emerald-500" />
+            <span className="text-sm">Care plan current</span>
+          </div>
+        )}
       </GlassCard>
+
+      {/* Conditional sections: Incidents + Orders */}
+      {(signals.incidentItems.length > 0 || signals.orderItems.length > 0) && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {/* Open Incidents */}
+          {signals.incidentItems.length > 0 && (
+            <GlassCard>
+              <div className="mb-4 flex items-center gap-2">
+                <AlertTriangle className="size-4 text-red-500" />
+                <h3 className="text-sm font-semibold text-foreground">Open Incidents</h3>
+                <Badge className="ml-auto text-[0.6rem] h-4 border-0 bg-red-500/15 text-red-700 dark:text-red-400">
+                  {signals.incidentItems.length} open
+                </Badge>
+              </div>
+              <div className="space-y-2">
+                {signals.incidentItems.map((item, i) => (
+                  <div
+                    key={i}
+                    className="flex items-start justify-between rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2.5"
+                  >
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-foreground truncate">{item.incidentType}</p>
+                      <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                        <span>{item.status}</span>
+                        <span className="text-border">|</span>
+                        <span>{item.daysOpen} days open</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </GlassCard>
+          )}
+
+          {/* Physician Orders */}
+          {signals.orderItems.length > 0 && (
+            <GlassCard>
+              <div className="mb-4 flex items-center gap-2">
+                <FileText className="size-4 text-primary" />
+                <h3 className="text-sm font-semibold text-foreground">Pending Orders</h3>
+                <Badge variant="secondary" className="ml-auto text-[0.6rem] h-4">
+                  {signals.orderItems.length} pending
+                </Badge>
+              </div>
+              <div className="space-y-2">
+                {signals.orderItems.map((item, i) => (
+                  <div
+                    key={i}
+                    className="flex items-start justify-between rounded-lg border border-border/40 px-3 py-2.5"
+                  >
+                    <p className="text-sm font-medium text-foreground flex-1 min-w-0 truncate">{item.description}</p>
+                    <Badge className={`text-[0.6rem] h-4 shrink-0 ml-2 border-0 ${urgencyColors[item.urgency] || ""}`}>
+                      {item.urgency}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            </GlassCard>
+          )}
+        </div>
+      )}
+
+      {/* Decline Watch */}
+      {signals.declineWatchStatus && (
+        <GlassCard>
+          <div className="mb-4 flex items-center gap-2">
+            <TrendingDown className="size-4 text-primary" />
+            <h3 className="text-sm font-semibold text-foreground">Decline Watch</h3>
+            <Badge className={`ml-auto text-[0.6rem] h-4 border-0 ${declineWatchColors[signals.declineWatchStatus] || ""}`}>
+              {signals.declineWatchStatus}
+            </Badge>
+          </div>
+          {signals.declineWatchReason && (
+            <p className="text-sm text-muted-foreground">{signals.declineWatchReason}</p>
+          )}
+        </GlassCard>
+      )}
     </div>
   )
 }

@@ -4,7 +4,7 @@ export interface Unit {
   unitNumber: string
   floor: number
   wing: string
-  type: 'Independent Living' | 'Assisted Living' | 'Memory Care' | 'Skilled Nursing'
+  type: 'Independent Living' | 'Assisted Living' | 'Memory Care'
   status: 'Occupied' | 'Available' | 'Maintenance' | 'Reserved'
   squareFeet: number
   beds: number
